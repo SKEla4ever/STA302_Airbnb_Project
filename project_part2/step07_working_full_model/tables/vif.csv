@@ -1,0 +1,46 @@
+"column","VIF"
+"cityathens",20.2224665777925
+"citybarcelona",5.84173590316158
+"cityberlin",5.89968195975161
+"citybudapest",14.9723988050303
+"citylisbon",11.4837354009883
+"citylondon",14.8913744912764
+"cityparis",13.0797777390897
+"cityrome",13.6404930420326
+"cityvienna",9.92366295156949
+"day_typeweekends",26.8210184190125
+"room_typeEntire home/apt",24.9260313230996
+"person_capacity",2.28443799006229
+"bedroom_group1",3.05397658866138
+"bedroom_group2",3.51143803755741
+"bedroom_group3+",1.68567197063518
+"cleanliness_rating",2.76911294023636
+"I((cleanliness_rating - 9)^2)",2.86032399952122
+"guest_satisfaction_overall",4.05025077944933
+"I((guest_satisfaction_overall - 93)^2)",3.98845719320318
+"host_is_superhostSuperhost",1.19381225113084
+"dist",3.81298226007463
+"metro_dist",1.67295124275134
+"attr_index_norm",5.75873655334437
+"I((attr_index_norm - 13)^2)",2.58293880761409
+"host_portfolio2-4 offers",1.39093522293289
+"host_portfolio5+ offers",1.60813783059998
+"cityathens:day_typeweekends",6.91826052053251
+"citybarcelona:day_typeweekends",4.32076344997854
+"cityberlin:day_typeweekends",4.13668730242471
+"citybudapest:day_typeweekends",5.6267399105063
+"citylisbon:day_typeweekends",7.24176662023804
+"citylondon:day_typeweekends",11.3898500810608
+"cityparis:day_typeweekends",8.48551285901843
+"cityrome:day_typeweekends",9.95882145158436
+"cityvienna:day_typeweekends",5.39638224363685
+"cityathens:room_typeEntire home/apt",20.9067678270286
+"citybarcelona:room_typeEntire home/apt",2.34161736391783
+"cityberlin:room_typeEntire home/apt",3.29651102615689
+"citybudapest:room_typeEntire home/apt",15.6619855278003
+"citylisbon:room_typeEntire home/apt",10.1757635220115
+"citylondon:room_typeEntire home/apt",9.74422604538374
+"cityparis:room_typeEntire home/apt",13.1113376089218
+"cityrome:room_typeEntire home/apt",12.3812154183493
+"cityvienna:room_typeEntire home/apt",9.57904770012771
+"day_typeweekends:room_typeEntire home/apt",4.60723390850582
