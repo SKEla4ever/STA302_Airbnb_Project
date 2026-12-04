@@ -1,0 +1,212 @@
+# Step 5 · Predictor functional forms
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, error = FALSE, comment = NA,
+                      fig.path = "figures/", fig.show = "hide", dev = "png", dpi = 135,
+                      dev.args = list(type = "cairo"))
+part1 <- "../../project_part1_final"
+dir.create("tables", showWarnings = FALSE)
+offers <- read.csv(file.path(part1, "data/processed/part1_offers.csv"))
+baseline <- readRDS(file.path(part1, "output/part1/preliminary_model.rds"))
+target <- "day_typeweekends:room_typeEntire home/apt"
+for (v in names(baseline$xlevels)) {
+  offers[[v]] <- factor(offers[[v]], baseline$xlevels[[v]])
+}
+baseline_frame <- model.frame(baseline)
+stopifnot(nrow(offers) == 51341L, identical(offers$analysis_row, seq_len(nrow(offers))),
+          isTRUE(all.equal(offers[names(baseline_frame)], baseline_frame,
+                           check.attributes = FALSE)))
+show_table <- function(x, digits = 3) {
+  knitr::kable(x, format = "pipe", digits = digits, row.names = FALSE)
+}
+```
+
+The Part 1 model systematically underestimates some low and high fitted prices and overestimates prices in the middle. Step 4 found that this curvature persisted after omitting potentially influential observations. Here we change how predictors enter the mean model, keeping all 51,341 offers and the original price response in euros. The focal interaction still measures how much larger the adjusted weekend–weekday gap is for entire homes than for private rooms.
+
+## Evidence from the baseline residuals
+
+We use residuals versus fitted values to assess the mean function and residuals versus predictors to locate potential sources of curvature. Group means keep observations at the same discrete predictor value together. For continuous predictors, we use quantile groups. These are descriptive summaries of the fitted residuals and can reflect patterns shared by correlated predictors.
+
+- **Ratings.** The highest overall satisfaction bin has positive average residuals, while several middle bins have negative means. Cleanliness shows a similar departure near its upper limit. A quadratic term allows each rating slope to change smoothly. A single block tests flexibility in both correlated rating measures.
+- **Size.** The baseline underestimates studios and offers with three or more bedrooms on average. The largest bedroom counts are sparse, with only 122 offers above three bedrooms. Compare a quadratic to four bedroom groups (studio, one, two, and three or more). Maximum occupancy stays linear because most occupancy groups have small mean residuals and the remaining pattern is concentrated in the five-person group.
+- **Location.** Metro distance has negative average residuals near the station and positive averages at intermediate distances. Try the natural log, a simple way to let the mean price association vary more rapidly at short distances. Every metro distance is strictly positive. City-centre distance and attraction accessibility show smaller fluctuations without a clear single bend. Their original terms remain in the candidates.
+
+## Candidate specifications
+
+```{r fit-candidates}
+original <- formula(baseline)
+with_ratings <- update(original, . ~ . + I((cleanliness_rating - 9)^2) +
+                         I((guest_satisfaction_overall - 93)^2))
+# Pool all offers with at least three bedrooms, with studios as the reference.
+offers$bedroom_group <- factor(pmin(offers$bedrooms, 3), levels = 0:3,
+                               labels = c("Studio", "1", "2", "3+"))
+stopifnot(all(offers$metro_dist > 0), !anyNA(offers$bedroom_group))
+candidate_formulas <- list(
+  "Log metro distance" = update(original, . ~ . - metro_dist + log(metro_dist)),
+  "Rating quadratics" = with_ratings,
+  "Ratings + bedroom quadratic" = update(with_ratings, . ~ . + I((bedrooms - 1)^2)),
+  "Ratings + bedroom groups" = update(with_ratings, . ~ . - bedrooms + bedroom_group)
+)
+fit_candidate <- function(spec) {
+  model <- lm(spec, data = offers, na.action = na.fail, contrasts = baseline$contrasts)
+  stopifnot(identical(rownames(model.frame(model)), rownames(baseline_frame)),
+            isTRUE(all.equal(model.response(model.frame(model)), model.response(baseline_frame),
+                             tolerance = 1e-12)),
+            model$rank == length(coef(model)), target %in% names(coef(model)))
+  model
+}
+models <- c(list("Part 1 baseline" = baseline), lapply(candidate_formulas, fit_candidate))
+```
+
+| Candidate | Change and reason |
+|---|---|
+| Log metro distance | Replace the raw metro-distance slope with a log-distance slope to allow a steeper association near a station. |
+| Rating quadratics | Keep both rating terms and add their squared deviations from 9 and 93 so each slope can change across the rating scale. |
+| Ratings + bedroom quadratic | Keep the raw bedroom term and add a squared deviation from one bedroom, testing smooth curvature in the size effect. |
+| Ratings + bedroom groups | Keep the rating quadratics and estimate separate means for studios, one, two, and three or more bedrooms, conditional on the other predictors. Pooling prevents the very sparse upper counts from each getting a coefficient. |
+
+All fits retain the original city, day type, room type, and their three pairwise interactions. Every quadratic keeps its corresponding linear term. The bedroom group model retains bedroom count as an adjustment through the four categories.
+
+## Compare the adjusted contrast and fit
+
+```{r compare}
+quantile_group <- function(x, n = 10) {
+  cut(x, unique(quantile(x, seq(0, 1, length.out = n + 1))), include.lowest = TRUE)
+}
+fitted_profile <- function(model) {
+  x <- fitted(model)
+  res <- resid(model)
+  group <- quantile_group(x)
+  data.frame(fitted = as.numeric(tapply(x, group, mean)),
+             mean_residual = as.numeric(tapply(res, group, mean)),
+             residual_sd = as.numeric(tapply(res, group, sd)))
+}
+profiles <- lapply(models, fitted_profile)
+summarize_fit <- function(name) {
+  model <- models[[name]]
+  profile <- profiles[[name]]
+  interval <- confint(model, target)
+  data.frame(model = name, n = nobs(model), coefficients = model$rank,
+    estimate_EUR = unname(coef(model)[target]),
+    SE_EUR = sqrt(vcov(model)[target, target]),
+    CI_low_EUR = interval[1], CI_high_EUR = interval[2],
+    adjusted_R2 = summary(model)$adj.r.squared, negative_fits = sum(fitted(model) < 0),
+    fitted_bin_mean_RMS_EUR = sqrt(mean(profile$mean_residual^2)),
+    fitted_bin_SD_ratio = max(profile$residual_sd) / min(profile$residual_sd),
+    max_leverage = max(hatvalues(model)), max_Cook = max(cooks.distance(model)),
+    max_abs_focal_DFBETAS = max(abs(dfbetas(model)[, target])))
+}
+comparison <- do.call(rbind, lapply(names(models), summarize_fit))
+write.csv(comparison, "tables/model_comparison.csv", row.names = FALSE)
+display <- comparison[, c("model", "estimate_EUR", "SE_EUR", "CI_low_EUR", "CI_high_EUR",
+                          "adjusted_R2", "negative_fits", "fitted_bin_mean_RMS_EUR")]
+names(display) <- c("Fit", "Estimate (€)", "SE (€)", "95% lower", "95% upper",
+                    "Adjusted R²", "Negative fits", "Mean-error RMS (€)")
+show_table(display)
+
+nested <- list(
+  "Baseline → rating quadratics" = anova(baseline, models[["Rating quadratics"]]),
+  "Rating quadratics → bedroom quadratic" =
+    anova(models[["Rating quadratics"]], models[["Ratings + bedroom quadratic"]])
+)
+nested_tests <- do.call(rbind, lapply(names(nested), function(label) {
+  test <- nested[[label]]
+  data.frame(comparison = label, added_df = test$Df[2], residual_df = test$Res.Df[2],
+             partial_F = test$F[2], p = test[["Pr(>F)"]][2])
+}))
+nested_display <- nested_tests
+nested_display$p <- format.pval(nested_tests$p, digits = 3, eps = 1e-16)
+show_table(nested_display)
+```
+
+Mean-error RMS is the root mean square of ten fitted-price-bin mean residuals. It describes the size of systematic errors across fitted prices on the same euro scale. Each model uses deciles of its fitted values. Adjusted R² and the RMS summarize fit in this sample. The partial F comparisons apply to the nested additions only. The log-distance and bedroom group replacements are compared with residual patterns, adjusted R², and the focal contrast. The ordinary OLS intervals and F-test reference distributions are provisional because the residual spread is uneven and offer independence remains uncertain.
+
+## Recheck the residuals and influence
+
+```{r predictor-residuals, fig.width=11, fig.height=6.7}
+predictor_labels <- c(person_capacity = "Maximum guests", bedrooms = "Bedrooms",
+  cleanliness_rating = "Cleanliness", guest_satisfaction_overall = "Overall satisfaction",
+  dist = "City-centre distance (km)", metro_dist = "Metro distance (km)",
+  attr_index_norm = "Attraction accessibility")
+colours <- c("#243B53", "#B14E1B", "#008077", "#704380", "#2C6DA3")
+par(mfrow = c(2, 4), mar = c(4, 4.2, 2.4, 1), mgp = c(2.2, 0.7, 0),
+    las = 1, cex = 0.9)
+for (v in names(predictor_labels)) {
+  x <- offers[[v]]
+  if (v == "bedrooms") {
+    x <- pmin(x, 3)
+  }
+  bins <- if (v %in% c("person_capacity", "bedrooms", "cleanliness_rating")) {
+    factor(x)
+  } else quantile_group(x)
+  bin_x <- as.numeric(tapply(x, bins, mean))
+  averages <- vapply(models, function(model) {
+    as.numeric(tapply(resid(model), bins, mean))
+  }, numeric(length(bin_x)))
+  compare <- switch(v, metro_dist = c(1, 2, 5), bedrooms = c(1, 3, 4, 5),
+                    cleanliness_rating = c(1, 3, 5),
+                    guest_satisfaction_overall = c(1, 3, 5), c(1, 5))
+  plot(range(bin_x), range(c(0, averages[, compare])), type = "n",
+       xlab = predictor_labels[[v]], ylab = "Mean residual (€)", xaxt = if (v == "bedrooms") "n" else "s")
+  if (v == "bedrooms") axis(1, at = 0:3, labels = c("0", "1", "2", "3+"))
+  abline(h = 0, col = "grey70")
+  for (j in compare) {
+    lines(bin_x, averages[, j], type = "o", lwd = 1.7, col = colours[j],
+          pch = c(1, 2, 3, 4, 16)[j])
+  }
+}
+plot.new()
+legend("center", c("Part 1 baseline", "Log metro distance", "Rating quadratics",
+                   "Ratings + bedroom²", "Ratings + grouped beds"),
+       col = colours, lty = 1, pch = c(1, 2, 3, 4, 16), bty = "n", cex = 0.92)
+```
+
+![Mean residuals by predictor for the baseline and relevant alternatives.](figures/predictor-residuals-1.png)
+
+Figure 1. Mean residuals by predictor. The same bins are used for every fit shown in each panel. The bedroom plot pools counts of three and above for display.
+
+```{r fitted-diagnostics, fig.width=10, fig.height=12}
+residual_limits <- range(vapply(models, function(m) quantile(resid(m), c(0.01, 0.99)),
+                                numeric(2)))
+fitted_limits <- range(vapply(models, function(m) quantile(fitted(m), c(0.01, 0.99)),
+                              numeric(2)))
+par(mfrow = c(length(models), 3), mar = c(3.6, 4, 2.1, 0.6),
+    mgp = c(2.15, 0.65, 0), las = 1, cex = 0.78)
+ink <- adjustcolor("#365A70", alpha.f = 0.19)
+for (name in names(models)) {
+  model <- models[[name]]
+  f <- fitted(model)
+  e <- resid(model)
+  profile <- profiles[[name]]
+  r <- rstandard(model)
+  plot(f, e, xlim = fitted_limits, ylim = residual_limits, pch = 16, cex = 0.27,
+       col = ink, main = name, xlab = "Fitted price (€)", ylab = "Residual (€)")
+  abline(h = 0, col = "grey45")
+  lines(profile$fitted, profile$mean_residual, col = "#B14E1B", lwd = 2)
+  root_r <- sqrt(abs(r))
+  plot(f, root_r, pch = 16, cex = 0.27, col = ink, xlab = "Fitted price (€)",
+       ylab = "Square root of |std. residual|", main = "Scale-location")
+  lines(profile$fitted, tapply(root_r, quantile_group(f), mean), col = "#B14E1B", lwd = 2)
+  qqnorm(r, pch = 16, cex = 0.27, col = ink, ylab = "Standardized residual",
+         xlab = "Normal quantile", main = "Normal Q–Q")
+  qqline(r, col = "#B14E1B", lwd = 2)
+}
+```
+
+![Residuals versus fitted values, scale-location, and normal Q–Q plots for each specification.](figures/fitted-diagnostics-1.png)
+
+Figure 2. Each row uses the full-sample fit named in the first panel. The first column uses common axis limits spanning the models’ 1st to 99th percentiles to make the mean patterns visible. The scale-location and Q–Q plots show the full range. Orange curves in the first two columns connect decile means.
+
+## Step 6 handoff
+
+**Carry forward the rating quadratics and bedroom groups as the lead raw-price candidate.** The baseline mean-error RMS fell from €32.73 to €28.94, and negative fitted prices fell from 195 to 55. The estimated difference between the adjusted weekend–weekday gaps was €4.92 (SE €5.70, 95% CI −€6.24 to €16.08). Every candidate interval includes zero.
+
+- **Keep raw metro distance.** The log form made little difference to overall fit and worsened the mean residual at the far end of metro distance.
+- **Keep the rating quadratics for the next comparison.** They move the highest satisfaction bin closer to zero and reduce some of the rating patterns. Departures remain among low cleanliness scores and at the ends of the satisfaction scale.
+- **Prefer bedroom groups to the bedroom quadratic.** The quadratic only slightly reduces the positive mean residual in the three-or-more group and increases maximum leverage from 0.0119 in the ratings-only model to 0.0764. Within-group mean residuals are zero by construction when group indicators are fitted, so the choice relies on the improved residual-versus-fitted pattern and fewer negative fitted prices. Maximum leverage with groups is 0.0120. Maximum Cook’s distance rises from 0.113 in Part 1 to 0.129 with groups, and the largest absolute interaction DFBETAS is similar (0.389 vs. 0.391).
+
+Uneven spread, a heavy upper tail, and fitted-value curvature persist. In Step 6, compare response scales using both the original and lead predictor specifications. Reassess these forms and their influence diagnostics on the chosen response scale before using them in the working full model.
+
+**Course references.** STA302H1 Module 3, slides 27–28 and 33, on residual and Q–Q plots. Module 4, slides 7–9 and 50, on choosing simple transformations and rechecking residuals. Module 6, slide 50, on when partial F tests are appropriate. Module 8, slides 39–47, on leverage and influence. See the [Step 5 task](https://github.com/SKEla4ever/STA302_Airbnb_Project/issues/6) and [Step 4 findings](../step04_influence/README.md).
+
+**Reproduce.** From this directory run `Rscript -e 'knitr::knit("predictor_forms.Rmd", output = "README.md")'` with R, knitr, and Cairo PNG support. The command regenerates this report, the figures, and the [model comparison table](tables/model_comparison.csv). The candidate formulas are defined in the `fit-candidates` chunk.
