@@ -1,0 +1,222 @@
+# Step 6 · Response transformation
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, error = FALSE, comment = NA,
+                      fig.path = "figures/", fig.show = "hide", dev = "png", dpi = 135,
+                      dev.args = list(type = "cairo"))
+part1 <- "../../project_part1_final"
+dir.create("tables", showWarnings = FALSE)
+offers <- read.csv(file.path(part1, "data/processed/part1_offers.csv"))
+baseline <- readRDS(file.path(part1, "output/part1/preliminary_model.rds"))
+target <- "day_typeweekends:room_typeEntire home/apt"
+for (v in names(baseline$xlevels)) {
+  offers[[v]] <- factor(offers[[v]], baseline$xlevels[[v]])
+}
+baseline_frame <- model.frame(baseline)
+stopifnot(nrow(offers) == 51341L, identical(offers$analysis_row, seq_len(nrow(offers))),
+          isTRUE(all.equal(offers[names(baseline_frame)], baseline_frame,
+                           check.attributes = FALSE)),
+          all(is.finite(offers$realSum)), all(offers$realSum > 0))
+
+# Reproduce the leading predictor specification from Step 5.
+offers$bedroom_group <- factor(pmin(offers$bedrooms, 3), levels = 0:3,
+                               labels = c("Studio", "1", "2", "3+"))
+specifications <- list(
+  "Part 1 predictors" = formula(baseline),
+  "Step 5 predictors" = update(formula(baseline), . ~ . - bedrooms + bedroom_group +
+    I((cleanliness_rating - 9)^2) + I((guest_satisfaction_overall - 93)^2))
+)
+show_table <- function(x, digits = 3) {
+  knitr::kable(x, format = "pipe", digits = digits, row.names = FALSE)
+}
+```
+
+We used all 51,341 offers selected in Parts 1 and 2. Every recorded price is positive. The raw-price residuals show curvature, uneven spread, and a long upper tail under both predictor specifications. We compared response scales while keeping the city, day-type, and room-type terms and their pairwise interactions in every fit.
+
+## Use Box–Cox to identify a simple power
+
+```{r box-cox}
+log_price <- log(offers$realSum)
+n <- nrow(offers)
+# The Gaussian profile includes the Box-Cox Jacobian for prices on a common scale.
+box_cox_profile <- function(lambda, design_qr) {
+  z <- if (lambda == 0) log_price else expm1(lambda * log_price) / lambda
+  errors <- qr.resid(design_qr, z)
+  -n / 2 * log(mean(errors^2)) + (lambda - 1) * sum(log_price)
+}
+lambda_grid <- seq(-1.2, 1.2, by = 0.02)
+profiles <- lapply(specifications, function(form) {
+  design_qr <- qr(model.matrix(form, offers, contrasts.arg = baseline$contrasts))
+  ll <- vapply(lambda_grid, box_cox_profile, numeric(1), design_qr = design_qr)
+  i <- which.max(ll)
+  stopifnot(i > 1, i < length(lambda_grid))
+  best <- optimize(box_cox_profile, lambda_grid[c(i - 1, i + 1)], maximum = TRUE,
+                   design_qr = design_qr)
+  list(lambda = best$maximum, relative = ll - best$objective)
+})
+show_table(data.frame(Predictors = names(profiles),
+                      Preferred_power = vapply(profiles, "[[", numeric(1), "lambda")))
+```
+
+```{r box-cox-plot, fig.width=7.8, fig.height=3.8}
+colours <- c("#153A51", "#BA552D")
+par(mar = c(4, 4.6, 1.8, 1), mgp = c(2.7, 0.75, 0), las = 1)
+matplot(lambda_grid, vapply(profiles, "[[", numeric(length(lambda_grid)), "relative") / n,
+        type = "l", col = colours, lty = 1:2, lwd = 2,
+        xlab = "Box–Cox power", ylab = "Log likelihood change per offer")
+powers <- c(-0.25, 0, 0.5, 1)
+abline(v = powers, col = "grey70", lty = 3)
+axis(3, at = powers, labels = c("−¼", "Log", "Square root", "Raw"), tick = FALSE)
+legend("bottomleft", names(profiles), col = colours, lty = 1:2, lwd = 2, bty = "n")
+```
+
+![The Box–Cox profiles for both predictor specifications peak near a power of minus 0.28.](figures/box-cox-plot-1.png)
+
+Figure 1. Each Gaussian Box–Cox profile is measured relative to its own maximum and divided by the sample size for readability. We also compare residual plots because the profile uses a working model with independent, normal errors and constant variance.
+
+## Fit and diagnose the response candidates
+
+```{r fit-scales}
+response_forms <- list("Raw EUR" = quote(realSum), "Square root" = quote(sqrt(realSum)),
+                       "Log" = quote(log(realSum)),
+                       "Negative reciprocal fourth root" = quote(-1 / realSum^0.25))
+models <- lapply(specifications, function(form) {
+  lapply(response_forms, function(response) {
+    spec <- form
+    spec[[2]] <- response
+    fit <- lm(spec, data = offers, na.action = na.fail, contrasts = baseline$contrasts)
+    stopifnot(nobs(fit) == n, identical(rownames(model.frame(fit)), rownames(baseline_frame)),
+              fit$rank == length(coef(fit)), target %in% names(coef(fit)))
+    fit
+  })
+})
+stopifnot(isTRUE(all.equal(coef(models[[1]][[1]]), coef(baseline), tolerance = 1e-10)))
+step5 <- read.csv("../step05_predictor_forms/tables/model_comparison.csv")
+stopifnot(abs(coef(models[[2]][[1]])[target] -
+                step5$estimate_EUR[step5$model == "Ratings + bedroom groups"]) < 1e-9)
+
+group <- with(offers, interaction(day_type, room_type, sep = " / ", drop = TRUE))
+fitted_bins <- function(x) {
+  cut(x, unique(quantile(x, seq(0, 1, length.out = 11))), include.lowest = TRUE)
+}
+describe_fit <- function(model) {
+  fit <- fitted(model)
+  e <- resid(model)
+  r <- rstandard(model)
+  bin <- fitted_bins(fit)
+  sds <- tapply(e, bin, sd)
+  group_sds <- tapply(e, group, sd)
+  k <- model$rank
+  leverage <- hatvalues(model)
+  cook <- cooks.distance(model)
+  dffits_abs <- abs(dffits(model))
+  dfbetas_abs <- abs(dfbetas(model))
+  focal_abs <- dfbetas_abs[, target]
+  ci <- confint(model, target)
+  normal_probs <- seq(0.01, 0.99, by = 0.01)
+  data.frame(estimate = unname(coef(model)[target]), SE = sqrt(vcov(model)[target, target]),
+    CI_low = ci[1], CI_high = ci[2], n = nobs(model), coefficients = k,
+    binned_mean_residual_RMS_over_sigma = sqrt(mean(tapply(e, bin, mean)^2)) / sigma(model),
+    fitted_bin_SD_ratio = max(sds) / min(sds), day_room_SD_ratio = max(group_sds) / min(group_sds),
+    qq_RMS_p01_to_p99 = sqrt(mean((quantile(r, normal_probs) - qnorm(normal_probs))^2)),
+    r_q001 = unname(quantile(r, 0.001)), r_q999 = unname(quantile(r, 0.999)),
+    n_abs_r_over_4 = sum(abs(r) > 4), n_high_leverage = sum(leverage > 2*k/n),
+    max_Cook = max(cook), n_Cook_flag = sum(cook > qf(0.5, k, df.residual(model))),
+    n_DFFITS_flag = sum(dffits_abs > 2*sqrt(k/n)),
+    n_any_DFBETAS_flag = sum(rowSums(dfbetas_abs > 2/sqrt(n)) > 0),
+    n_focal_DFBETAS_flag = sum(focal_abs > 2/sqrt(n)), max_abs_focal_DFBETAS = max(focal_abs),
+    max_Cook_analysis_row = offers$analysis_row[which.max(cook)],
+    max_abs_focal_DFBETAS_analysis_row = offers$analysis_row[which.max(focal_abs)])
+}
+comparison <- do.call(rbind, lapply(names(models), function(spec) {
+  do.call(rbind, lapply(names(response_forms), function(scale) {
+    data.frame(specification = spec, scale = scale, describe_fit(models[[spec]][[scale]]))
+  }))
+}))
+write.csv(comparison, "tables/response_comparison.csv", row.names = FALSE)
+columns <- c("specification", "scale", "binned_mean_residual_RMS_over_sigma",
+             "fitted_bin_SD_ratio", "day_room_SD_ratio", "qq_RMS_p01_to_p99",
+             "r_q999", "max_Cook", "max_abs_focal_DFBETAS")
+selected <- comparison[, columns]
+names(selected) <- c("Predictors", "Scale", "Mean pattern", "Fitted SD ratio",
+                     "Day-room SD ratio", "Q–Q RMS", "99.9% residual", "Max Cook", "Max focal DFBETAS")
+show_table(selected)
+```
+
+Square root provides moderate compression. The natural log also gives the interaction a ratio interpretation. The negative reciprocal fourth root, $-1/P^{1/4}$, is the simple power closest to the Box–Cox maxima. The minus sign keeps transformed prices in increasing order. The table compares dimensionless diagnostics across scales. The mean pattern is the RMS of ten fitted-decile mean residuals divided by the model’s residual SD. Each SD ratio compares the largest and smallest residual SD across the stated groups. Q–Q RMS compares standardized residual and normal quantiles from the 1st to 99th percentiles. The normal 99.9th percentile is about 3.09. The influence measures and screening counts in the [full comparison table](tables/response_comparison.csv) follow Module 8.
+
+```{r spread-by-group}
+step5_fits <- models[["Step 5 predictors"]]
+spread <- vapply(step5_fits, function(m) {
+  as.numeric(tapply(resid(m), group, sd)) / sigma(m)
+}, numeric(nlevels(group)))
+show_table(data.frame("Day and room type" = levels(group), spread, check.names = FALSE))
+```
+
+The group table gives each room/day group’s residual SD relative to the overall residual SD, using the Step 5 predictors. Offers in each group can come from several cities.
+
+```{r residual-comparison, fig.width=10, fig.height=9.6}
+draw_comparison <- function(fits) {
+  par(mfrow = c(length(fits), 3), mar = c(3, 4.3, 2.1, 0.7), mgp = c(2, 0.7, 0),
+      las = 1, cex = 0.8)
+  ink <- adjustcolor("#244F69", alpha.f = 0.16)
+  for (scale in names(fits)) {
+    model <- fits[[scale]]
+    fit <- fitted(model)
+    r <- rstandard(model)
+    b <- fitted_bins(fit)
+    x <- as.numeric(tapply(fit, b, mean))
+    plot(fit, r, xlim = quantile(fit, c(0.01, 0.99)), ylim = c(-3.5, 3.5),
+         pch = 16, cex = 0.24, col = ink, main = scale,
+         xlab = "Fitted value on response scale", ylab = "Standardized residual")
+    abline(h = 0, col = "grey60")
+    lines(x, tapply(r, b, mean), col = "#BA552D", lwd = 2)
+    s <- sqrt(abs(r))
+    plot(fit, s, xlim = quantile(fit, c(0.01, 0.99)), ylim = c(0, 3),
+         pch = 16, cex = 0.24, col = ink, main = "Scale–location",
+         xlab = "Fitted value on response scale", ylab = "Square root of |std. residual|")
+    lines(x, tapply(s, b, mean), col = "#BA552D", lwd = 2)
+    qqnorm(r, pch = 16, cex = 0.26, col = ink, main = "Normal Q–Q",
+           xlab = "Normal quantile", ylab = "Standardized residual")
+    qqline(r, col = "#BA552D", lwd = 2)
+  }
+}
+draw_comparison(models[["Part 1 predictors"]])
+draw_comparison(step5_fits)
+```
+
+**Part 1 predictors**
+
+![Residual versus fitted, scale–location and Q–Q plots for Part 1 predictors.](figures/residual-comparison-1.png)
+
+**Step 5 predictors**
+
+![Residual versus fitted, scale–location and Q–Q plots for Step 5 predictors.](figures/residual-comparison-2.png)
+
+Figure 2. The first two columns zoom to reveal central patterns and the Q–Q plots show the full residual range. All offers enter every fit and diagnostic summary. Orange lines connect full-sample means within fitted-value deciles in the first two columns and mark the normal reference in the third column.
+
+## Choice and effect on the research question
+
+**Use natural log price as the lead response for Step 7.** With the Step 5 predictors, the ratio of the largest to smallest residual SD falls from 6.82 to 1.23 across fitted-price deciles and from 1.42 to 1.11 across day/room groups. The log fit has a flatter mean residual curve and scale–location trend than the raw or square-root fit. The negative-quarter power reduces the upper tail and the largest individual influence further, but its spread varies more across fitted-price deciles (ratio 1.32) and day/room groups (1.21). Log price offers more even spread and a direct ratio interpretation. Right-tail departures from normality remain.
+
+With the Step 5 predictors, maximum Cook’s distance falls from 0.129 on the raw scale to 0.0074 on the log scale. Maximum absolute interaction DFBETAS falls from 0.391 to 0.110, while the number of interaction DFBETAS above the course cutoff rises from 553 to 2,757. Extreme individual influence is smaller, and more offers cross the small screening threshold. Leverage depends on the predictor design, so it stays the same across response scales within each specification. Carry all offers into Step 7 and revisit influence after selecting the working specification.
+
+On the log scale, the mean residual pattern and spread are similar for the two predictor specifications, and both produce interaction ratios close to one. Carry the Step 5 predictors as the lead specification, with the Part 1 predictors available for comparison.
+
+```{r log-contrast}
+log_fit <- comparison[comparison$scale == "Log", ]
+effect <- data.frame(Predictors = log_fit$specification, Log_interaction = log_fit$estimate,
+                     SE = log_fit$SE, Percent_change_in_ratio = 100*expm1(log_fit$estimate),
+                     CI_low_percent = 100*expm1(log_fit$CI_low),
+                     CI_high_percent = 100*expm1(log_fit$CI_high))
+show_table(effect)
+```
+
+On the raw scale the interaction asks whether the adjusted **arithmetic mean price difference in euros** between weekend and weekday offers is the same for entire homes and private rooms. On the log scale the proposed question is **does the adjusted weekend-to-weekday price ratio differ between entire homes and private rooms within the sampled cities?** To be precise, the price ratios compare adjusted conditional geometric means. If $delta$ is the log-scale interaction, $exp(delta)$ equals the entire-home weekend-to-weekday ratio divided by the private-room ratio. The null is $H_0:delta=0$ (ratio of ratios equal to 1), against the two-sided alternative $H_A:delta
+e0$. The percentage column expresses the percentage difference between these two ratios. Exponentiating the coefficient gives this multiplicative comparison. It does not recover a difference in arithmetic mean euros.
+
+Neither predictor specification yields a conventional 95% interval that excludes zero on the log scale. The primary response and predictor choices used the same sample, so the displayed intervals are descriptive, model-based summaries. The samples are unpaired and listing or host identifiers are unavailable. Transforming prices cannot resolve possible dependence among nearby or repeated listings or turn this comparison into a causal effect.
+
+**Course references.** STA302H1 Module 4, slides 11–16, 18–24, 33, and 50, on response transformations, Box–Cox guidance, interpretation, and rechecking residuals. Module 8, slides 39–47, on influence. See the [Step 6 task](https://github.com/SKEla4ever/STA302_Airbnb_Project/issues/7) and [Step 5 predictor comparison](../step05_predictor_forms/README.md).
+
+**Reproduce.** From this directory run `Rscript -e 'knitr::knit("response_transformation.Rmd", output = "README.md")'` with R, knitr, and Cairo PNG support. The command regenerates the report, all figures, and the comparison CSV.
