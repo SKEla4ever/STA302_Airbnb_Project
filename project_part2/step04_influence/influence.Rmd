@@ -1,0 +1,212 @@
+# Step 4 · Influence of individual Airbnb offers
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, error = FALSE, comment = NA,
+                      fig.path = "figures/", dev = "png", dpi = 135,
+                      dev.args = list(type = "cairo"))
+part1 <- "../../project_part1_final"
+tables <- "tables"
+dir.create(tables, showWarnings = FALSE)
+offers <- read.csv(file.path(part1, "data/processed/part1_offers.csv"))
+fit <- readRDS(file.path(part1, "output/part1/preliminary_model.rds"))
+target <- "day_typeweekends:room_typeEntire home/apt"
+n <- nobs(fit)
+k <- fit$rank
+for (v in names(fit$xlevels)) offers[[v]] <- factor(offers[[v]], fit$xlevels[[v]])
+mf <- model.frame(fit)
+stopifnot(n == 51341L, k == 41L, identical(offers$analysis_row, seq_len(n)),
+          isTRUE(all.equal(offers[names(mf)], mf, check.attributes = FALSE)),
+          target %in% names(coef(fit)))
+show_table <- function(x, digits = 2) knitr::kable(x, format = "pipe", digits = digits,
+                                                   row.names = FALSE)
+```
+
+**Carry all 51,341 offers forward.** The adjusted weekend–weekday gap was €3.88 larger for entire homes than for private rooms. After any single omission, the estimate was between €1.71 and €6.02. Extreme prices contribute to uncertainty, and residual curvature persists across the sensitivity refits. Each price covers two guests for two nights. All comparisons use the Part 1 model, with its original euro scale, adjustment variables, and interaction terms.
+
+## Course screening rules
+
+```{r screen}
+h <- hatvalues(fit)
+r <- rstandard(fit)
+cook <- cooks.distance(fit)
+dff <- dffits(fit)
+betas <- dfbetas(fit)
+focal <- betas[, target]
+largest_beta <- max.col(abs(betas), ties.method = "first")
+any_beta <- abs(betas[cbind(seq_len(n), largest_beta)])
+cutoffs <- c(4, 2*k/n, qf(0.5, k, df.residual(fit)), 2*sqrt(k/n), 2/sqrt(n), 2/sqrt(n))
+metrics <- list(abs(r), h, cook, abs(dff), any_beta, abs(focal))
+counts <- mapply(function(x, limit) sum(x > limit), metrics, cutoffs)
+screen <- data.frame(
+  Measure = c("Absolute standardized residual", "Leverage", "Cook's distance",
+              "Absolute DFFITS", "Largest absolute DFBETAS across 41 terms",
+              "Absolute DFBETAS for the room-by-day interaction"),
+  Cutoff = cutoffs, Maximum = vapply(metrics, max, numeric(1)), Flagged = counts)
+show_table(screen, 5)
+```
+
+Module 8 (slide 47) uses absolute standardized residuals above 4 for a large sample. With $k=41$ coefficients including the intercept, the leverage cutoff is $2k/n$. The influence cutoffs are the median of $F_{k,n-k}$ for Cook’s distance, $2\sqrt{k/n}$ for absolute DFFITS and $2/\sqrt{n}$ for absolute DFBETAS. Part 1 also reported a supplementary Cook’s distance count using $4/n$.
+
+The standardized residual identifies unusually high or low prices given the predictors. Leverage identifies unusual predictor combinations. Cook’s distance measures the change across fitted values, DFFITS the change in the offer’s own fitted value, and DFBETAS the change in each coefficient when the offer is omitted. Counts overlap. The last row isolates the coefficient that answers the research question.
+
+## Which offers warranted investigation?
+
+```{r trace-records}
+# Match each retained offer to the original CSV's stored zero-based index.
+raw_dir <- file.path(part1, "data/raw")
+manifest <- read.csv(file.path(part1, "output/part1/tables/source_manifest.csv"))
+stopifnot(setequal(manifest$source_file, unique(offers$source_file)),
+          all(unname(tools::md5sum(file.path(raw_dir, manifest$source_file))) == manifest$md5))
+for (file in manifest$source_file) {
+  raw <- read.csv(file.path(raw_dir, file), check.names = FALSE)
+  names(raw)[1] <- "source_row_index"
+  rows <- offers[offers$source_file == file, ]
+  in_scope <- raw$room_type %in% c("Private room", "Entire home/apt")
+  stopifnot(!anyDuplicated(raw$source_row_index), !anyDuplicated(rows$source_row_index),
+            setequal(raw$source_row_index[in_scope], rows$source_row_index))
+  matched <- raw[match(rows$source_row_index, raw$source_row_index), ]
+  matched$host_is_superhost <- ifelse(tolower(matched$host_is_superhost) == "true",
+                                      "Superhost", "Non-Superhost")
+  matched$host_portfolio <- ifelse(matched$biz == 1, "5+ offers",
+                                  ifelse(matched$multi == 1, "2-4 offers", "Single offer"))
+  for (v in names(matched)) {
+    observed <- rows[[v]]
+    if (is.factor(observed)) observed <- as.character(observed)
+    stopifnot(isTRUE(all.equal(observed, matched[[v]], tolerance = 1e-12)))
+  }
+  stopifnot(all(paste0(rows$city, "_", rows$day_type, ".csv") == file),
+            all(matched$realSum > 0), all(matched$person_capacity >= 2),
+            all(matched$bedrooms >= 0), all(matched$bedrooms == floor(matched$bedrooms)),
+            all(matched$cleanliness_rating >= 0 & matched$cleanliness_rating <= 10),
+            all(matched$guest_satisfaction_overall >= 0 & matched$guest_satisfaction_overall <= 100),
+            all((tolower(matched$room_private) == "true") == (matched$room_type == "Private room")),
+            all(tolower(matched$room_shared) == "false"))
+}
+
+by_cook <- head(order(cook, decreasing = TRUE), 10)
+by_target <- head(order(abs(focal), decreasing = TRUE), 5)
+sets <- list("Top 10 Cook" = by_cook, "Top 5 focal DFBETAS" = by_target,
+             "Max leverage" = which.max(h), "Max |residual|" = which.max(abs(r)),
+             "Max |DFFITS|" = which.max(abs(dff)), "Max |DFBETAS| any term" = which.max(any_beta))
+ids <- unique(unlist(sets, use.names = FALSE))
+cell_median <- with(offers, ave(realSum, city, day_type, room_type, FUN = median))
+review <- offers[ids, c("analysis_row", "source_file", "source_row_index", "room_type",
+                        "realSum", "bedrooms", "person_capacity", "dist", "metro_dist")]
+review$review_reason <- vapply(ids, function(i) paste(names(sets)[vapply(sets, function(ix)
+  i %in% ix, logical(1))], collapse = ", "), character(1))
+review$cell_median_EUR <- cell_median[ids]
+review$fitted_EUR <- fitted(fit)[ids]
+review$standardized_residual <- r[ids]
+review$leverage <- h[ids]
+review$cooks_distance <- cook[ids]
+review$dffits <- dff[ids]
+review$dfbetas_focal <- focal[ids]
+review$largest_abs_dfbetas <- any_beta[ids]
+review$most_affected_term <- colnames(betas)[largest_beta[ids]]
+write.csv(review, file.path(tables, "reviewed_offers.csv"), row.names = FALSE)
+```
+
+All 51,341 offers matched the original files on price, predictors, and source index. The records passed the room-type, occupancy, and rating checks. The [case review](tables/reviewed_offers.csv) identifies the `r length(ids)` offers selected for closer inspection, with their source keys, observed and fitted prices, and the median price in each city/day/room-type group. It includes the largest values on each diagnostic and both the global and interaction-specific influence rankings.
+
+- **Vienna private rooms.** The weekday and weekend files record €13,664 and €13,656 for one-bedroom offers for two. The respective group medians are €139 and €137. The two records have similar distances to the city centre and metro. Listing IDs are unavailable, so we retain both offers and also omit them together in one refit.
+- **London and Athens entire homes.** A €15,500 London weekday offer has the largest Cook’s distance and DFFITS. Its largest standardized coefficient change concerns attraction accessibility. An €18,545 Athens weekday offer has the largest standardized residual, but its leverage is below the course cutoff. Both prices agree with their source CSVs. The archive cannot verify what a guest would actually have paid.
+- **Berlin weekend entire home.** The highest-leverage offer is 25.28 km from the city centre and 14.27 km from the metro. Its standardized residual is 0.56 and its focal DFBETAS is 0.0041. The unusual location warrants attention when assessing distance terms in Step 5.
+- **Barcelona weekend entire homes.** Source indices 898 and 899 both advertise €6,942.77, but record different distances to the city centre and the metro. Equal prices alone provide insufficient evidence to merge these records.
+
+## Does omitting these offers change the answer?
+
+```{r sensitivity}
+# The signed unstandardized deletion difference covers every possible single omission.
+change_if_omitted <- -dfbeta(fit)[, target]
+vienna_pair <- which((offers$source_file == "vienna_weekdays.csv" & offers$source_row_index == 210) |
+                     (offers$source_file == "vienna_weekends.csv" & offers$source_row_index == 879))
+stopifnot(length(vienna_pair) == 2L, all(vienna_pair %in% by_target))
+scenarios <- list("All offers" = integer(),
+                  "Omit largest Cook's distance" = by_cook[1],
+                  "Omit largest downward shift" = which.min(change_if_omitted),
+                  "Omit largest upward shift" = which.max(change_if_omitted),
+                  "Omit 10 largest Cook's distances" = by_cook,
+                  "Omit 5 largest absolute focal DFBETAS" = by_target,
+                  "Omit both reviewed Vienna private rooms" = vienna_pair)
+# Fixed fitted-price boundaries make the decile summaries comparable across refits.
+breaks <- quantile(fitted(fit), seq(0, 1, 0.1), names = FALSE)
+breaks[c(1, length(breaks))] <- c(-Inf, Inf)
+residual_profile <- function(model) {
+  predicted <- fitted(model)
+  bin <- cut(predicted, breaks, labels = FALSE)
+  data.frame(fitted_EUR = as.numeric(tapply(predicted, bin, mean)),
+             residual_mean = as.numeric(tapply(resid(model), bin, mean)),
+             residual_sd = as.numeric(tapply(resid(model), bin, sd)))
+}
+profiles <- list()
+results <- list()
+for (label in names(scenarios)) {
+  omit <- scenarios[[label]]
+  model <- if (length(omit)) {
+    lm(formula(fit), data = offers[-omit, ], contrasts = fit$contrasts, na.action = na.fail)
+  } else fit
+  stopifnot(model$rank == k, nobs(model) == n - length(omit))
+  estimate <- unname(coef(model)[target])
+  shift <- estimate - unname(coef(fit)[target])
+  if (length(omit) == 1) stopifnot(abs(shift - change_if_omitted[omit]) < 1e-7)
+  se <- sqrt(vcov(model)[target, target])
+  ci <- confint(model, target)
+  profile <- residual_profile(model)
+  profiles[[label]] <- profile
+  results[[label]] <- data.frame(scenario = label, n = nobs(model),
+    omitted_analysis_rows = paste(offers$analysis_row[omit], collapse = ", "),
+    estimate_EUR = estimate, change_EUR = shift, SE_EUR = se,
+    CI_low_EUR = ci[1], CI_high_EUR = ci[2],
+    residual_SD_EUR = sigma(model), max_abs_standardized_residual = max(abs(rstandard(model))),
+    largest_to_smallest_decile_SD = max(profile$residual_sd) / min(profile$residual_sd))
+}
+sensitivity <- do.call(rbind, results)
+write.csv(sensitivity, file.path(tables, "sensitivity.csv"), row.names = FALSE)
+display <- sensitivity[c("scenario", "n", "estimate_EUR", "change_EUR", "SE_EUR",
+                         "CI_low_EUR", "CI_high_EUR")]
+names(display) <- c("Refit", "Offers", "Estimate (€)", "Change (€)", "SE (€)",
+                    "95% lower (€)", "95% upper (€)")
+show_table(display)
+```
+
+The two directional refits verify the most negative and most positive single-deletion changes computed across all 51,341 offers. The top-ten and top-five refits test whether a small group of extreme cases drives overall fit or the interaction, respectively. The [refit table](tables/sensitivity.csv) lists exactly which records each scenario omits. Intervals use the usual OLS standard errors and are provisional given the uneven residual spread and possible dependence among offers.
+
+```{r residual-patterns, fig.width=8.7, fig.height=4.5, fig.show="hide"}
+chosen <- c("All offers", "Omit 10 largest Cook's distances", "Omit 5 largest absolute focal DFBETAS")
+colours <- c("#162F49", "#C46528", "#18796B")
+styles <- c(1, 2, 3)
+layout(matrix(c(1, 2, 3, 3), nrow = 2, byrow = TRUE), heights = c(1, 0.12))
+par(mar = c(4.1, 4.1, 2.2, 0.7), las = 1)
+for (metric in c("residual_mean", "residual_sd")) {
+  is_mean <- metric == "residual_mean"
+  selected <- profiles[chosen]
+  plot(range(unlist(lapply(selected, "[[", "fitted_EUR"))),
+       range(c(0, unlist(lapply(selected, "[[", metric)))), type = "n",
+       xlab = "Mean fitted price in decile (€)",
+       ylab = if (is_mean) "Mean residual (€)" else "Residual SD (€)",
+       main = if (is_mean) "Average error" else "Spread of errors")
+  if (is_mean) abline(h = 0, col = "grey70")
+  for (j in seq_along(selected)) {
+    lines(selected[[j]]$fitted_EUR, selected[[j]][[metric]], col = colours[j],
+          lty = styles[j], lwd = 2, type = "o", pch = c(1, 2, 3)[j], cex = 0.8)
+  }
+}
+par(mar = c(0, 0, 0, 0))
+plot.new()
+legend("center", c("All offers", "Omit top 10 Cook", "Omit top 5 focal DFBETAS"),
+       lty = styles, lwd = 2, col = colours, horiz = TRUE, bty = "n", cex = 0.85)
+```
+
+![Mean errors curve from positive to negative and back. Spread remains largest in the highest fitted-price decile after both group omissions.](figures/residual-patterns-1.png)
+
+Figure 1. Each point represents one fitted-price decile using the original model’s boundaries. Positive mean residuals indicate underestimation. The right panel shows how widely observed prices vary around their fitted values.
+
+## Observation decision
+
+Retain the reviewed offers in the primary analysis. The source checks found no transcription or scope error that would justify correction or exclusion. Matching the archive establishes the recorded asking price. Its accuracy at the time of collection cannot be independently verified.
+
+Every reported 95% interval includes zero. Removing the ten offers with the largest Cook’s distances reduces the interaction SE from €5.72 to €4.39, while shifting the estimate by only €0.49. Across those two fits, the ratio of largest to smallest within-decile residual SD falls from 6.50 to 5.58. Both panels still show systematic patterns. For Steps 5–6, assess predictor functional forms and the response scale on the full sample. Recheck influence after the specification changes.
+
+**Course reference.** STA302H1 Module 8, *The Problem with Problematic Observations*, slides 39–47 and 62. Part 1 provides the baseline data and fitted model. The [Step 4 task](https://github.com/SKEla4ever/STA302_Airbnb_Project/issues/5) is part of the [Part 2 workflow](https://github.com/SKEla4ever/STA302_Airbnb_Project/issues/4).
+
+**Reproduce.** From this directory, run `Rscript -e 'knitr::knit("influence.Rmd", output = "README.md")'` with R, knitr and Cairo PNG support. The command regenerates this report, its figure and both CSV tables from the versioned Part 1 inputs.
