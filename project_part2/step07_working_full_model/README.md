@@ -38,11 +38,33 @@ The integrated Step 6 fit showed its clearest broad nonlinear predictor pattern 
 
 Figure 1. The residual and observed-response panels zoom in on the centre. The boxplots omit individual outlier marks, and the Q–Q panel shows the full residual range. Orange curves connect means within fitted-value deciles.
 
+### Individual residuals against all predictor terms
+
+Module 3, slides 23–25 and 33, calls for residuals against fitted values and predictors and allows standardized residuals. The next panels display each offer's standardized residual against all nine numerical model terms. Categorical panels cover the six factors and all three pairwise interaction groups. The full-range views expose extremes, and the central views make differences in spread and patterns around zero easier to see. All 51,341 offers are included in each panel's data.
+
+
+
+![Full-range standardized residuals against all nine numerical model terms.](figures/numeric-residuals-1.png)
+
+![The same numerical predictor plots with the residual axis limited to minus four through four.](figures/numeric-residuals-2.png)
+
+Figure 2. Each point is an offer's standardized residual. Both views use the full predictor ranges. The central view clips 200 residuals outside [−4, 4], which appear in the full-range view. Vertical bands are expected for discrete values such as capacity and cleanliness. Look for changes in centre or vertical spread across each predictor. A horizontal zero line provides a reference.
+
+
+
+![Full-range standardized residual distributions for six categorical predictors and three interaction groups.](figures/categorical-residuals-1.png)
+
+![The same categorical panels with the standardized residual axis limited to minus four through four.](figures/categorical-residuals-2.png)
+
+Figure 3. Boxes summarize each group's median and interquartile range. Individual residuals appear at their group positions, including extreme values in the full-range view. The central view clips the same residuals as Figure 2. Interaction panels allow spread to vary jointly by the two factors. AMS, ATH, BCN, BER, BUD, LIS, LON, PAR, ROM, and VIE follow the model's city order. These plots complement the Q–Q, fitted-value and influence checks. They cannot establish independence among offers or the full conditional mean predictor condition.
+
+### Supplementary means within predictor groups
+
 
 
 ![Binned residuals versus each quantitative predictor and the bedroom groups.](figures/predictor-diagnostics-1.png)
 
-Figure 2. Points are mean standardized residuals within true levels for discrete predictors and quantile bins for continuous predictors. The dashed line shows the Step 6 fit’s attraction pattern on the same bins.
+Figure 4. Points are mean standardized residuals within true levels for discrete predictors and quantile bins for continuous predictors. The dashed line shows the Step 6 fit’s attraction pattern on the same bins. These averages supplement the individual-residual plots above.
 
 - **Mean structure.** The residual-versus-fitted plot retains slight curvature. Some low cleanliness levels and the ends of the satisfaction scale also show departures from zero. Residual means by bedroom group are near zero as expected when a separate group term is fitted. The observed log-price trend is broadly increasing and close to the diagonal, an informal check of the conditional mean response condition.
 - **Spread and tails.** Residual spread across fitted-value deciles varies by a factor of about 1.20. City group boxplots still show differences in spread. The right tail remains visibly heavier than the normal reference.
@@ -54,7 +76,7 @@ Figure 2. Points are mean standardized residuals within true levels for discrete
 
 ![Pairwise plots show nonlinear associations between attraction accessibility and both distance measures.](figures/predictor-pairs-1.png)
 
-Figure 3. Pairwise plots of the original quantitative predictors on a systematic sample of 1,800 rows for display. Curved relationships involving accessibility and distance leave the conditional mean predictor condition uncertain. The squared predictor terms are deterministic functions of their linear terms. The pairwise screen cannot establish the full multivariable condition.
+Figure 5. Pairwise plots of the original quantitative predictors on a systematic sample of 1,800 rows for display. Curved relationships involving accessibility and distance leave the conditional mean predictor condition uncertain. The squared predictor terms are deterministic functions of their linear terms. The pairwise screen cannot establish the full multivariable condition.
 
 
 |column                                    |  VIF|
