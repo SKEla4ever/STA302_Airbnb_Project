@@ -44,6 +44,21 @@ All 51,341 offers matched the original files on price, predictors, and source in
 |Omit 5 largest absolute focal DFBETAS   |  51336|         5.75|       1.87|   5.16|         -4.37|         15.87|
 |Omit both reviewed Vienna private rooms |  51339|         3.85|      -0.03|   5.46|         -6.85|         14.55|
 
+Each row refits the same model after omitting the listed offers.
+
+| Metric | Meaning |
+|---|---|
+| Refit | Which offers were omitted for the sensitivity check. |
+| Offers | Number of offers used in the refit. |
+| Estimate (€) | Adjusted weekend–weekday price gap for entire homes minus the corresponding gap for private rooms. A positive estimate means the gap is larger for entire homes. |
+| Change (€) | Refit estimate minus the full-sample estimate of €3.88. |
+| SE (€) | Standard error of the estimated difference, in euros. |
+| 95% lower and upper (€) | Endpoints of the conventional 95% confidence interval. |
+
+**Cook’s distance** measures an offer’s influence on the overall fit. **Focal DFBETAS** measures its influence on the weekend-by-room-type coefficient. The **largest downward and upward shifts** are the biggest changes from omitting a single offer.
+
+Every reported confidence interval included zero.
+
 The two directional refits verify the most negative and most positive single-deletion changes computed across all 51,341 offers. The top-ten and top-five refits test whether a small group of extreme cases drives overall fit or the interaction, respectively. The [refit table](tables/sensitivity.csv) lists exactly which records each scenario omits. Intervals use the usual OLS standard errors and are provisional given the uneven residual spread and possible dependence among offers.
 
 
