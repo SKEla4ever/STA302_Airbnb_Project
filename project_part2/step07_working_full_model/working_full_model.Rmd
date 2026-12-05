@@ -1,0 +1,355 @@
+# Step 7 · Working full model
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, error = FALSE, comment = NA, fig.show = "hide",
+                      fig.path = "figures/", dev = "png", dpi = 135,
+                      dev.args = list(type = "cairo"))
+part1 <- "../../project_part1_final"
+dir.create("tables", showWarnings = FALSE)
+offers <- read.csv(file.path(part1, "data/processed/part1_offers.csv"))
+baseline <- readRDS(file.path(part1, "output/part1/preliminary_model.rds"))
+baseline_frame <- model.frame(baseline)
+target <- "day_typeweekends:room_typeEntire home/apt"
+for (v in names(baseline$xlevels)) offers[[v]] <- factor(offers[[v]], baseline$xlevels[[v]])
+stopifnot(nrow(offers) == 51341L, identical(offers$analysis_row, seq_len(nrow(offers))),
+          isTRUE(all.equal(offers[names(baseline_frame)], baseline_frame, check.attributes = FALSE)),
+          all(is.finite(offers$realSum)), all(offers$realSum > 0))
+show_table <- function(x, digits = 3) {
+  knitr::kable(x, format = "pipe", digits = digits, row.names = FALSE)
+}
+export <- function(x, file) write.csv(x, file.path("tables", file), row.names = FALSE)
+qbin <- function(x) cut(x, unique(quantile(x, seq(0, 1, length.out = 11))),
+                         include.lowest = TRUE)
+```
+
+We model the natural log of the total advertised price for two guests staying two nights. The working full fit retains all 51,341 offers across the ten cities. It carries forward Step 4’s decision to retain the unusual offers, Step 5’s rating quadratics and bedroom groups, and Step 6’s choice of log price. A final check of the integrated log fit led to one additional predictor change, a quadratic attraction-accessibility term.
+
+## Specification and targeted recheck
+
+```{r specification, echo=TRUE}
+offers$bedroom_group <- factor(pmin(offers$bedrooms, 3), levels = 0:3,
+                               labels = c("Studio", "1", "2", "3+"))
+working_formula <- log(realSum) ~
+  city * day_type + city * room_type + day_type * room_type +
+  person_capacity + bedroom_group + cleanliness_rating +
+  I((cleanliness_rating - 9)^2) + guest_satisfaction_overall +
+  I((guest_satisfaction_overall - 93)^2) + host_is_superhost +
+  dist + metro_dist + attr_index_norm + I((attr_index_norm - 13)^2) +
+  host_portfolio
+```
+
+The reference levels are Amsterdam, weekdays, private rooms, studios, non-Superhosts, and single-offer hosts. The city-by-day interaction lets weekend-to-weekday ratios vary by city, and the city-by-room interaction lets entire-to-private price ratios vary by city. The difference between the two room types’ weekend effects is common across the ten cities on the log scale.
+
+```{r recheck}
+refit <- function(formula, data = offers) {
+  fit <- lm(formula, data = data, contrasts = baseline$contrasts, na.action = na.fail)
+  stopifnot(nobs(fit) == nrow(data), fit$rank == length(coef(fit)), target %in% names(coef(fit)))
+  fit
+}
+fit <- refit(working_formula)
+stopifnot(identical(rownames(model.frame(fit)), rownames(baseline_frame)), fit$rank == 46L)
+step6_formula <- update(working_formula, . ~ . - I((attr_index_norm - 13)^2))
+step6_fit <- refit(step6_formula)
+log_attraction_fit <- refit(update(step6_formula, . ~ . - attr_index_norm + log(attr_index_norm)))
+step6 <- read.csv("../step06_response_transformation/tables/response_comparison.csv")
+step6_log <- subset(step6, specification == "Step 5 predictors" & scale == "Log")
+stopifnot(abs(coef(step6_fit)[target] - step6_log$estimate) < 1e-9)
+fits <- list("Step 6 · Linear attraction" = step6_fit,
+             "Log attraction" = log_attraction_fit, "Quadratic attraction" = fit)
+attraction_bin <- qbin(offers$attr_index_norm)
+attraction_profile <- lapply(fits, function(m) tapply(rstandard(m), attraction_bin, mean))
+local_rms <- vapply(attraction_profile, function(x) sqrt(mean(x^2)), numeric(1))
+overall_rms <- vapply(fits, function(m) {
+  sqrt(mean(tapply(rstandard(m), qbin(fitted(m)), mean)^2))
+}, numeric(1))
+decile_ratio <- function(m) {
+  spreads <- tapply(resid(m), qbin(fitted(m)), sd)
+  max(spreads) / min(spreads)
+}
+percent_contrast <- function(m) 100 * expm1(unname(coef(m)[target]))
+attraction_summary <- data.frame(
+  Specification = names(fits), Attraction_RMS = unname(local_rms),
+  Fitted_RMS = unname(overall_rms), Fitted_SD_ratio = vapply(fits, decile_ratio, numeric(1)),
+  Adjusted_R2 = vapply(fits, function(m) summary(m)$adj.r.squared, numeric(1)),
+  Interaction_percent = vapply(fits, percent_contrast, numeric(1)))
+show_table(attraction_summary)
+```
+
+The integrated Step 6 fit showed its clearest broad nonlinear predictor pattern across attraction-accessibility deciles. The RMS columns summarize the size of the binned mean standardized residuals. Compared with the linear term, the quadratic reduced attraction-bin RMS from 0.093 to 0.055 and slightly improved residual spread across fitted-value deciles. Fitted-bin RMS rose from 0.049 to 0.059. We accepted that trade-off because attraction-specific curvature improved, the fitted-bin means were still small relative to one residual SD, and the focal contrast barely changed. Log attraction worsened both binned mean summaries. The quadratic keeps the linear attraction term and uses one extra coefficient.
+
+## Check the mean, spread, and error distribution
+
+```{r residual-diagnostics, fig.width=11.4, fig.height=7.1}
+fitted_log <- fitted(fit)
+r <- rstandard(fit)
+observed <- model.response(model.frame(fit))
+bins <- qbin(fitted_log)
+x_mean <- tapply(fitted_log, bins, mean)
+ink <- adjustcolor("#1E5370", alpha.f = 0.15)
+accent <- "#B65328"
+fit_zoom <- quantile(fitted_log, c(0.005, 0.995))
+par(mfrow = c(2, 3), mar = c(4, 4.2, 2.4, 0.9), mgp = c(2.45, 0.75, 0), las = 1, cex = 0.9)
+plot(fitted_log, r, xlim = fit_zoom, ylim = c(-3.5, 3.5), pch = 16, cex = 0.28, col = ink,
+     xlab = "Fitted log price", ylab = "Standardized residual", main = "Residuals vs fitted")
+abline(h = 0, col = "grey70")
+lines(x_mean, tapply(r, bins, mean), col = accent, lwd = 2)
+s <- sqrt(abs(r))
+plot(fitted_log, s, xlim = fit_zoom, pch = 16, cex = 0.28, col = ink,
+     xlab = "Fitted log price", ylab = "Square root of |std. residual|", main = "Scale–location")
+lines(x_mean, tapply(s, bins, mean), col = accent, lwd = 2)
+qqnorm(r, pch = 16, cex = 0.28, col = ink, ylab = "Standardized residual", main = "Normal Q–Q")
+qqline(r, col = accent, lwd = 2)
+plot(fitted_log, observed, xlim = fit_zoom, ylim = quantile(observed, c(0.005, 0.995)),
+     pch = 16, cex = 0.28, col = ink, xlab = "Fitted log price", ylab = "Observed log price",
+     main = "Observed vs fitted")
+abline(0, 1, col = "grey60")
+lines(x_mean, tapply(observed, bins, mean), col = accent, lwd = 2)
+boxplot(r ~ city, data = offers, xaxt = "n",
+        outline = FALSE, col = "#C8DEE5", ylab = "Standardized residual",
+        xlab = "City", main = "Spread by city")
+axis(1, at = 1:10, labels = c("AMS","ATH","BCN","BER","BUD","LIS","LON","PAR","ROM","VIE"),
+     cex.axis = 0.69, gap.axis = 0)
+boxplot(r ~ day_type + room_type, data = offers, outline = FALSE, col = "#C8DEE5",
+        names = c("Private\nweekday", "Private\nweekend", "Entire\nweekday", "Entire\nweekend"),
+        cex.axis = 0.75, xlab = "", ylab = "Standardized residual", main = "Spread by day and room")
+```
+
+![The working log-price model has mild curvature, similar spread across fitted values, and a long right tail in the Q–Q plot.](figures/residual-diagnostics-1.png)
+
+Figure 1. The residual and observed-response panels zoom in on the centre. The boxplots omit individual outlier marks, and the Q–Q panel shows the full residual range. Orange curves connect means within fitted-value deciles.
+
+### Individual residuals against all predictor terms
+
+Module 3, slides 23–25 and 33, calls for residuals against fitted values and predictors and allows standardized residuals. The next panels display each offer's standardized residual against all nine numerical model terms. Categorical panels cover the six factors and all three pairwise interaction groups. The full-range views expose extremes, and the central views make differences in spread and patterns around zero easier to see. All 51,341 offers are included in each panel's data.
+
+```{r numeric-residuals, fig.width=11.4, fig.height=9}
+numeric_terms <- model.frame(fit)[c("person_capacity", "cleanliness_rating",
+  "I((cleanliness_rating - 9)^2)", "guest_satisfaction_overall",
+  "I((guest_satisfaction_overall - 93)^2)", "dist", "metro_dist",
+  "attr_index_norm", "I((attr_index_norm - 13)^2)")]
+numeric_labels <- c("Maximum guests", "Cleanliness", "(Cleanliness − 9)²",
+  "Guest satisfaction", "(Satisfaction − 93)²", "Distance to centre (km)",
+  "Distance to metro (km)", "Attraction accessibility", "(Attractions − 13)²")
+factor_terms <- c("city", "day_type", "room_type", "bedroom_group",
+                  "host_is_superhost", "host_portfolio")
+# Every model-frame predictor is covered, including all derived numerical terms.
+stopifnot(setequal(names(model.frame(fit))[-1], c(names(numeric_terms), factor_terms)))
+for (view in c("Full range", "Central residual view")) {
+  par(mfrow = c(3, 3), mar = c(3.9, 4.4, 2.8, 0.9), oma = c(0, 0, 1.8, 0),
+      mgp = c(2.6, 0.7, 0), las = 1, cex = 0.86)
+  limits <- if (view == "Full range") range(r) else c(-4, 4)
+  for (j in seq_along(numeric_terms)) {
+    x <- numeric_terms[[j]]
+    plot(x, r, ylim = limits, pch = 16, cex = 0.32, col = ink,
+         xlab = numeric_labels[j], ylab = "Standardized residual")
+    abline(h = 0, col = "#B65328", lwd = 1.4)
+  }
+  mtext(view, outer = TRUE, font = 2, cex = 1.1)
+}
+```
+
+![Full-range standardized residuals against all nine numerical model terms.](figures/numeric-residuals-1.png)
+
+![The same numerical predictor plots with the residual axis limited to minus four through four.](figures/numeric-residuals-2.png)
+
+Figure 2. Each point is an offer's standardized residual. Both views use the full predictor ranges. The central view clips `r sum(abs(r) > 4)` residuals outside [−4, 4], which appear in the full-range view. Vertical bands are expected for discrete values such as capacity and cleanliness. Look for changes in centre or vertical spread across each predictor. A horizontal zero line provides a reference.
+
+```{r categorical-residuals, fig.width=12, fig.height=10.5}
+city_labels <- c("AMS", "ATH", "BCN", "BER", "BUD", "LIS", "LON", "PAR", "ROM", "VIE")
+city_group <- factor(offers$city, levels = levels(offers$city), labels = city_labels)
+day_group <- factor(offers$day_type, levels = levels(offers$day_type), labels = c("Weekday", "Weekend"))
+room_group <- factor(offers$room_type, levels = levels(offers$room_type), labels = c("Private", "Entire"))
+groupings <- list(City = city_group, "Day type" = day_group, "Room type" = room_group,
+  "Bedroom group" = offers$bedroom_group,
+  "Superhost status" = factor(offers$host_is_superhost, levels = levels(offers$host_is_superhost),
+                              labels = c("No", "Yes")),
+  "Host portfolio" = offers$host_portfolio,
+  "City × day type" = interaction(city_group, day_group, sep = " / ", drop = TRUE),
+  "City × room type" = interaction(city_group, room_group, sep = " / ", drop = TRUE),
+  "Day × room type" = interaction(day_group, room_group, sep = " / ", drop = TRUE))
+for (view in c("Full range", "Central residual view")) {
+  par(mfrow = c(3, 3), oma = c(0, 0, 1.8, 0), mgp = c(2.5, 0.7, 0), cex = 0.85)
+  limits <- if (view == "Full range") range(r) else c(-4, 4)
+  for (j in seq_along(groupings)) {
+    g <- groupings[[j]]
+    par(mar = c(if (j >= 7) 8.2 else 4.2, 4.3, 2.5, 0.8), las = 1)
+    boxplot(r ~ g, ylim = limits, outline = FALSE, xaxt = "n", xlab = "",
+            ylab = "Standardized residual", main = names(groupings)[j],
+            col = "#C8DEE5", border = "#1E5370", boxwex = 0.65)
+    # Original factor positions retain vertical bands without random jitter.
+    points(as.integer(g), r, pch = 16, cex = 0.24, col = ink)
+    abline(h = 0, col = "#B65328", lwd = 1.2)
+    axis(1, at = seq_len(nlevels(g)), labels = levels(g),
+         las = if (j >= 7) 2 else 1, cex.axis = if (j >= 7) 0.64 else 0.72, gap.axis = 0)
+  }
+  mtext(view, outer = TRUE, font = 2, cex = 1.1)
+}
+```
+
+![Full-range standardized residual distributions for six categorical predictors and three interaction groups.](figures/categorical-residuals-1.png)
+
+![The same categorical panels with the standardized residual axis limited to minus four through four.](figures/categorical-residuals-2.png)
+
+Figure 3. Boxes summarize each group's median and interquartile range. Individual residuals appear at their group positions, including extreme values in the full-range view. The central view clips the same residuals as Figure 2. Interaction panels allow spread to vary jointly by the two factors. AMS, ATH, BCN, BER, BUD, LIS, LON, PAR, ROM, and VIE follow the model's city order. These plots complement the Q–Q, fitted-value and influence checks. They cannot establish independence among offers or the full conditional mean predictor condition.
+
+### Supplementary means within predictor groups
+
+```{r predictor-diagnostics, fig.width=11.4, fig.height=6.2}
+predictor_labels <- c(person_capacity = "Maximum guests", bedroom_group = "Bedroom group",
+  cleanliness_rating = "Cleanliness rating", guest_satisfaction_overall = "Guest satisfaction",
+  dist = "Distance to centre (km)", metro_dist = "Distance to metro (km)",
+  attr_index_norm = "Attraction accessibility")
+par(mfrow = c(2, 4), mar = c(3.8, 4.6, 2.15, 0.9), mgp = c(2.9, 0.65, 0),
+    las = 1, cex = 0.85)
+for (v in names(predictor_labels)) {
+  x <- offers[[v]]
+  b <- if (is.factor(x) || length(unique(x)) < 12) factor(x) else qbin(x)
+  z <- if (is.factor(x)) seq_along(levels(x)) else as.numeric(tapply(x, b, mean))
+  y <- tapply(r, b, mean)
+  range_y <- if (v == "attr_index_norm") range(unlist(attraction_profile), 0) else range(y, 0)
+  if (diff(range_y) < 0.01) range_y <- c(-0.05, 0.05)
+  plot(z, y, ylim = range_y, type = "n", xaxt = if (is.factor(x)) "n" else "s",
+       main = predictor_labels[[v]], xlab = "", ylab = "Mean std. residual")
+  if (is.factor(x)) axis(1, at = z, labels = levels(x))
+  abline(h = 0, col = "grey65")
+  lines(z, y, type = "b", col = "#1E5370", pch = 16)
+  if (v == "attr_index_norm") {
+    lines(z, attraction_profile[[1]], type = "b", lty = 2, col = "#B65328", pch = 1)
+  }
+}
+plot.new()
+legend("center", c("Working model", "Step 6 attraction term"),
+       col = c("#1E5370", "#B65328"), lty = c(1, 2), pch = c(16, 1), bty = "n")
+```
+
+![Binned residuals versus each quantitative predictor and the bedroom groups.](figures/predictor-diagnostics-1.png)
+
+Figure 4. Points are mean standardized residuals within true levels for discrete predictors and quantile bins for continuous predictors. The dashed line shows the Step 6 fit’s attraction pattern on the same bins. These averages supplement the individual-residual plots above.
+
+- **Mean structure.** The residual-versus-fitted plot retains slight curvature. Some low cleanliness levels and the ends of the satisfaction scale also show departures from zero. Residual means by bedroom group are near zero as expected when a separate group term is fitted. The observed log-price trend is broadly increasing and close to the diagonal, an informal check of the conditional mean response condition.
+- **Spread and tails.** Residual spread across fitted-value deciles varies by a factor of about 1.20. City group boxplots still show differences in spread. The right tail remains visibly heavier than the normal reference.
+- **Independence.** Offers can share a host, listing, or local market. Host and listing identifiers are unavailable, and the file order is not a time series. City terms account for broad city differences. Within-city dependence remains possible after adjustment and limits what the ordinary OLS standard errors establish.
+
+## Check predictor relationships and collinearity
+
+```{r predictor-pairs, fig.width=8, fig.height=8}
+numeric_predictors <- offers[c("person_capacity", "cleanliness_rating",
+                                "guest_satisfaction_overall", "dist", "metro_dist",
+                                "attr_index_norm")]
+subset_rows <- unique(round(seq(1, nrow(offers), length.out = 1800)))
+par(cex.axis = 0.8)
+pairs(numeric_predictors[subset_rows, ], labels = c("Capacity", "Cleanliness", "Satisfaction",
+      "Centre km", "Metro km", "Attractions"), lower.panel = function(x, y) {
+  points(x, y, pch = 16, cex = 0.55, col = adjustcolor("#1E5370", alpha.f = 0.2))
+  lines(lowess(x, y), col = "#B65328", lwd = 1.7)
+}, upper.panel = NULL, gap = 0.8)
+```
+
+![Pairwise plots show nonlinear associations between attraction accessibility and both distance measures.](figures/predictor-pairs-1.png)
+
+Figure 5. Pairwise plots of the original quantitative predictors on a systematic sample of 1,800 rows for display. Curved relationships involving accessibility and distance leave the conditional mean predictor condition uncertain. The squared predictor terms are deterministic functions of their linear terms. The pairwise screen cannot establish the full multivariable condition.
+
+```{r collinearity}
+design <- model.matrix(fit)[, -1, drop = FALSE]
+centered <- sweep(design, 2, colMeans(design))
+vif <- diag(vcov(fit))[-1] * colSums(centered^2) / sigma(fit)^2
+vif_table <- data.frame(column = names(vif), VIF = unname(vif))
+export(vif_table, "vif.csv")
+quant_cols <- c(names(numeric_predictors), grep("^I\\(", names(vif), value = TRUE))
+show_table(vif_table[vif_table$column %in% c(quant_cols, target), ], 2)
+```
+
+The design has full rank. The linear attraction term has VIF 5.76, above Module 7’s guideline of 5 for numerical predictors. Interpret the two attraction coefficients together, since jointly they describe one curve. The CSV also records reference-coded indicator and interaction column VIFs as supplementary, coding-dependent diagnostics. Several are high because the design includes the city-by-day and city-by-room interactions. The focal interaction’s column VIF is 4.61. Preserve the research terms and their hierarchy when screening optional terms.
+
+## Investigate influence and test sensitivity
+
+```{r influence}
+n <- nobs(fit)
+k <- fit$rank
+h <- hatvalues(fit)
+cook <- cooks.distance(fit)
+fitted_shift <- dffits(fit)
+betas <- dfbetas(fit)
+focal <- betas[, target]
+largest_beta <- apply(abs(betas), 1, max)
+metrics <- list(abs(r), h, cook, abs(fitted_shift), largest_beta, abs(focal))
+cutoffs <- c(4, 2*k/n, qf(0.5, k, df.residual(fit)), 2*sqrt(k/n), 2/sqrt(n), 2/sqrt(n))
+show_table(data.frame(Measure = c("Absolute standardized residual", "Leverage", "Cook’s distance",
+  "Absolute DFFITS", "Maximum absolute DFBETAS across terms", "Absolute interaction DFBETAS"),
+  Cutoff = cutoffs, Maximum = vapply(metrics, max, numeric(1)),
+  Flagged = mapply(function(x, lim) sum(x > lim), metrics, cutoffs)), 5)
+
+delta <- -dfbeta(fit)[, target]
+by_cook <- head(order(cook, decreasing = TRUE), 10)
+by_focal <- head(order(abs(focal), decreasing = TRUE), 5)
+step4 <- read.csv("../step04_influence/tables/reviewed_offers.csv")
+step4_cook <- match(step4$analysis_row[grepl("Top 10 Cook", step4$review_reason, fixed = TRUE)],
+                    offers$analysis_row)
+vienna <- match(c(48030, 50429), offers$analysis_row)
+london <- match(c(26559, 31285), offers$analysis_row)
+stopifnot(length(step4_cook) == 10L, !anyNA(c(step4_cook, vienna, london)))
+cases <- list("Top 10 Cook" = by_cook, "Top 5 focal DFBETAS" = by_focal,
+              "Largest leverage" = which.max(h), "Largest |residual|" = which.max(abs(r)),
+              "Largest |DFFITS|" = which.max(abs(fitted_shift)),
+              "Largest |DFBETAS| across terms" = which.max(largest_beta),
+              "Largest downward focal shift" = which.min(delta),
+              "Largest upward focal shift" = which.max(delta))
+review_rows <- unique(unlist(cases, use.names = FALSE))
+review <- offers[review_rows, c("analysis_row", "source_file", "source_row_index", "room_type",
+                                "realSum", "bedrooms", "attr_index_norm")]
+review$room_type <- as.character(review$room_type)
+review$selection <- vapply(review_rows, function(i) paste(names(cases)[vapply(cases, function(ix) {
+  i %in% ix
+}, logical(1))], collapse = ", "), character(1))
+review$standardized_residual <- r[review_rows]
+review$leverage <- h[review_rows]
+review$Cook_D <- cook[review_rows]
+review$DFFITS <- fitted_shift[review_rows]
+review$interaction_DFBETAS <- focal[review_rows]
+# Verify each shortlisted price and its recorded attraction value against the source CSV.
+for (file in unique(review$source_file)) {
+  raw <- read.csv(file.path(part1, "data/raw", file), check.names = FALSE)
+  rows <- review[review$source_file == file, ]
+  source <- raw[match(rows$source_row_index, raw[[1]]), ]
+  for (v in c("realSum", "room_type", "bedrooms", "attr_index_norm")) {
+    stopifnot(isTRUE(all.equal(rows[[v]], source[[v]], tolerance = 1e-12)))
+  }
+}
+export(review, "reviewed_offers.csv")
+```
+
+The course thresholds screen every offer. The [case table](tables/reviewed_offers.csv) links priority cases to their original source rows. A London weekday private-room offer (€2,586) has the largest Cook’s distance and absolute DFFITS. A London weekend private room has the same price and nearly identical attraction accessibility. The two Vienna private rooms from Step 4 still produce the largest changes in the interaction when omitted individually, and in opposite directions. The Athens weekday offer at €18,545 has the largest standardized residual. The maximum-leverage offer, an Amsterdam weekend offer, has a standardized residual near zero. The archived values agree with the analysis data. Listing IDs are unavailable, so the group checks omit the London and Vienna pairs to see whether possible repeated offers affect the result.
+
+```{r sensitivity}
+scenarios <- list("All offers" = integer(), "Largest downward single shift" = which.min(delta),
+  "Largest upward single shift" = which.max(delta), "Top 10 Cook on log scale" = by_cook,
+  "Top 5 interaction DFBETAS" = by_focal, "Top 10 Cook from Step 4" = step4_cook,
+  "Two Vienna private rooms" = vienna, "Two London private rooms" = london)
+sensitivity <- do.call(rbind, lapply(names(scenarios), function(name) {
+  ix <- scenarios[[name]]
+  m <- if (length(ix)) refit(working_formula, offers[-ix, ]) else fit
+  estimate <- unname(coef(m)[target])
+  if (length(ix) == 1) stopifnot(abs(estimate - coef(fit)[target] - delta[ix]) < 1e-8)
+  ci <- confint(m, target)
+  data.frame(scenario = name, n = nobs(m), omitted_rows = paste(offers$analysis_row[ix], collapse = ", "),
+             log_interaction = estimate, SE_log = sqrt(vcov(m)[target, target]),
+             ratio_difference_percent = 100 * expm1(estimate), CI_low_percent = 100 * expm1(ci[1]),
+             CI_high_percent = 100 * expm1(ci[2]), fitted_decile_SD_ratio = decile_ratio(m),
+             standardized_residual_p999 = unname(quantile(rstandard(m), 0.999)))
+}))
+export(sensitivity, "sensitivity.csv")
+show_table(sensitivity[, c("scenario", "n", "ratio_difference_percent",
+                           "CI_low_percent", "CI_high_percent", "fitted_decile_SD_ratio")])
+```
+
+## Decision for Step 8
+
+**Proceed to Step 8 with the 46-coefficient working full model and all 51,341 offers.** The estimated adjusted weekend-to-weekday geometric-mean price ratio was **0.22% higher for entire homes than for private rooms** (ordinary 95% CI **−1.09% to +1.56%**). The null is that the log interaction is zero, equivalently that the two weekend-to-weekday ratios are equal. This comparison uses the log-scale research question established in Step 6.
+
+The most extreme single deletions put the percentage difference between 0.15% and 0.30%. Removing the five highest absolute interaction DFBETAS moves it closer to zero, about 0.03%. Every interval still includes zero. The raw-scale and log-scale Cook deletion groups leave fitted-decile residual spread similar to the full fit, and a long upper tail persists. The source checks and sensitivity results support retaining these offers.
+
+The log scale gives a relatively even spread across fitted-value deciles, and the focal estimate is small across the sensitivity fits. The remaining mild mean curvature, city differences in spread, heavy upper tail, and possible dependence limit inference. Carry these concerns into Step 8 and recheck them when comparing reduced models. Treat ordinary OLS intervals and any later partial F tests as provisional given these limitations and the data-guided model choices.
+
+**Course references.** STA302H1 Module 3, slides 13, 27–28, 33 and 40–44, on assumptions, residuals and conditional checks. Module 4, slides 7–9 and 50, on transformations and rechecking diagnostics. Module 7, slides 37–39, on VIF. Module 8, slides 39–47 and 62, on influence and when exclusion is justified. See the [Step 7 task](https://github.com/SKEla4ever/STA302_Airbnb_Project/issues/8).
+
+**Reproduce.** From this directory run `Rscript -e 'knitr::knit("working_full_model.Rmd", output = "README.md")'` with R, knitr, and Cairo PNG support. The specification chunk defines the formula for the next step. The outputs include [VIFs](tables/vif.csv), [reviewed source records](tables/reviewed_offers.csv), and the [sensitivity refits](tables/sensitivity.csv).
