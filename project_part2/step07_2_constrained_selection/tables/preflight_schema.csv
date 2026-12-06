@@ -1,0 +1,26 @@
+field,origin,distinct,missing,nonfinite_nonmissing,minimum,maximum,max_within_file_raw_to_normalized_ratio_span,use
+source_row_index,raw CSV,5376,0,0.0,0.0,5378.0,,"Source row key, paired with source_file"
+realSum,raw CSV,10463,0,0.0,34.7793391925553,18545.4502847234,,"Response, fitted on the natural log scale"
+room_type,raw CSV,2,0,,,,,Focal factor and component of the existing city interaction
+room_shared,raw CSV,1,0,,,,,Constant false in the retained sample
+room_private,raw CSV,2,0,,,,,Equivalent to the private-room indicator
+person_capacity,raw CSV,5,0,0.0,2.0,6.0,,"Existing linear size adjustment, audited at each observed value"
+host_is_superhost,raw CSV,2,0,,,,,Existing host adjustment
+multi,raw CSV,2,0,0.0,0.0,1.0,,Encoded by the 2-4 offers level of host_portfolio
+biz,raw CSV,2,0,0.0,0.0,1.0,,Encoded by the 5+ offers level of host_portfolio
+cleanliness_rating,raw CSV,9,0,0.0,2.0,10.0,,Existing linear and quadratic rating terms
+guest_satisfaction_overall,raw CSV,53,0,0.0,20.0,100.0,,Existing linear and quadratic rating terms
+bedrooms,raw CSV,10,0,0.0,0.0,10.0,,Already encoded by the four-level bedroom_group
+dist,raw CSV,51341,0,0.0,0.0150445207049455,25.2845567477654,,Existing distance-to-centre adjustment (km)
+metro_dist,raw CSV,51341,0,0.0,0.0023010680119306,14.2735769252832,,Existing raw metro-distance adjustment (km)
+attr_index,raw CSV,51341,0,0.0,15.152201471784,4513.56348575979,6.181721801112872e-13,Alternative scale of attr_index_norm within each city/day source
+attr_index_norm,raw CSV,51322,0,0.0,0.926300917931798,100.0,,Existing linear and quadratic attraction terms
+rest_index,raw CSV,51341,0,0.0,19.5769238014933,6696.15677247043,8.668621376273222e-13,Alternative scale of rest_index_norm within each city/day source
+rest_index_norm,raw CSV,51322,0,0.0,0.592756919134372,100.0,,Existing restaurant-accessibility term
+lng,raw CSV,23469,0,0.0,-9.22634,23.78602,,Used in the within-city coordinate block
+lat,raw CSV,21348,0,0.0,37.953,52.64141,,Used in the within-city coordinate block
+city,Part 1,10,0,,,,,"City adjustment, existing research interactions and spatial slopes"
+day_type,Part 1,2,0,,,,,Focal factor and component of the existing city interaction
+source_file,Part 1,20,0,,,,,Source key and city/day metadata
+analysis_row,Part 1,51341,0,0.0,1.0,51341.0,,Historical row ID
+host_portfolio,Part 1,3,0,,,,,Existing three-level host portfolio factor

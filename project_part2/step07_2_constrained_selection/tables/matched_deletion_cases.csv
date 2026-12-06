@@ -1,0 +1,35 @@
+scenario,analysis_row,source_file,source_row_index,city,day_type,room_type,person_capacity,realSum,rest_index_norm,lng,lat
+M6 top 10 Cook,26559,london_weekdays.csv,4312,london,weekdays,Private room,2,2586.37315082669,19.7366679590514,-0.13442,51.49814
+M6 top 10 Cook,31285,london_weekends.csv,4449,london,weekends,Private room,2,2586.37315082669,19.7282233274544,-0.13442,51.49814
+M6 top 10 Cook,13821,budapest_weekdays.csv,1249,budapest,weekdays,Entire home/apt,4,2330.21572590121,4.41376330486307,19.15617,47.46875
+M6 top 10 Cook,9786,barcelona_weekends.csv,899,barcelona,weekends,Entire home/apt,2,6942.77003281588,6.79642839503948,2.11667,41.37793
+M6 top 10 Cook,9785,barcelona_weekends.csv,898,barcelona,weekends,Entire home/apt,2,6942.77003281588,6.9295930578955,2.11739,41.37832
+M6 top 10 Cook,16505,budapest_weekends.csv,1873,budapest,weekends,Entire home/apt,4,2328.33576162053,5.09543878642448,19.15617,47.46875
+M6 top 10 Cook,8403,barcelona_weekdays.csv,1065,barcelona,weekdays,Entire home/apt,2,6943.70097982172,6.81078821456129,2.11667,41.37793
+M6 top 10 Cook,8402,barcelona_weekdays.csv,1064,barcelona,weekdays,Entire home/apt,2,6943.70097982172,6.94425230083347,2.11739,41.37832
+M6 top 10 Cook,48030,vienna_weekdays.csv,210,vienna,weekdays,Private room,2,13664.3059159012,4.81808021926427,16.34356,48.20751
+M6 top 10 Cook,50429,vienna_weekends.csv,879,vienna,weekends,Private room,2,13656.3588341164,4.87130194102684,16.34356,48.20751
+M6 top 5 focal DFBETAS,48030,vienna_weekdays.csv,210,vienna,weekdays,Private room,2,13664.3059159012,4.81808021926427,16.34356,48.20751
+M6 top 5 focal DFBETAS,50429,vienna_weekends.csv,879,vienna,weekends,Private room,2,13656.3588341164,4.87130194102684,16.34356,48.20751
+M6 top 5 focal DFBETAS,9785,barcelona_weekends.csv,898,barcelona,weekends,Entire home/apt,2,6942.77003281588,6.9295930578955,2.11739,41.37832
+M6 top 5 focal DFBETAS,9786,barcelona_weekends.csv,899,barcelona,weekends,Entire home/apt,2,6942.77003281588,6.79642839503948,2.11667,41.37793
+M6 top 5 focal DFBETAS,9381,barcelona_weekends.csv,494,barcelona,weekends,Entire home/apt,2,6086.29878744152,21.3868738345702,2.18388,41.37631
+M6 top 5 leverage,14511,budapest_weekdays.csv,1942,budapest,weekdays,Entire home/apt,4,223.715749400761,1.89479604730862,19.30421,47.46291
+M6 top 5 leverage,12571,berlin_weekends.csv,1199,berlin,weekends,Entire home/apt,4,359.680284191829,4.14188198941558,13.691,52.37
+M6 top 5 leverage,16473,budapest_weekends.csv,1838,budapest,weekends,Entire home/apt,2,195.986276260751,2.8469192863027,19.247,47.47
+M6 top 5 leverage,13597,budapest_weekdays.csv,1025,budapest,weekdays,Entire home/apt,2,196.691262866006,2.46605252611414,19.247,47.47
+M6 top 5 leverage,12570,berlin_weekends.csv,1198,berlin,weekends,Entire home/apt,3,160.091614471347,4.53939449615435,13.70702,52.42405
+Highest 5 advertised prices,3577,athens_weekdays.csv,1510,athens,weekdays,Entire home/apt,2,18545.4502847234,20.6917516647918,23.732,37.986
+Highest 5 advertised prices,34524,paris_weekdays.csv,2348,paris,weekdays,Entire home/apt,2,16445.6146891602,32.0724973648857,2.29772,48.83669
+Highest 5 advertised prices,24148,london_weekdays.csv,1886,london,weekdays,Entire home/apt,3,15499.8941649615,42.2283767463213,-0.13038,51.50995
+Highest 5 advertised prices,48030,vienna_weekdays.csv,210,vienna,weekdays,Private room,2,13664.3059159012,4.81808021926427,16.34356,48.20751
+Highest 5 advertised prices,50429,vienna_weekends.csv,879,vienna,weekends,Private room,2,13656.3588341164,4.87130194102684,16.34356,48.20751
+Top extension-term DFBETAS (pooled),2746,athens_weekdays.csv,676,athens,weekdays,Private room,6,609.51889953835,12.4538728999708,23.7203,37.98783
+Top extension-term DFBETAS (pooled),3577,athens_weekdays.csv,1510,athens,weekdays,Entire home/apt,2,18545.4502847234,20.6917516647918,23.732,37.986
+Top extension-term DFBETAS (pooled),11214,berlin_weekdays.csv,1085,berlin,weekdays,Entire home/apt,6,5857.48340656259,80.3213617896605,13.399,52.523
+Top extension-term DFBETAS (pooled),12396,berlin_weekends.csv,1022,berlin,weekends,Entire home/apt,6,5856.08114424605,82.4136551337565,13.399,52.523
+Top extension-term DFBETAS (pooled),13821,budapest_weekdays.csv,1249,budapest,weekdays,Entire home/apt,4,2330.21572590121,4.41376330486307,19.15617,47.46875
+Top extension-term DFBETAS (pooled),16397,budapest_weekends.csv,1762,budapest,weekends,Private room,2,303.614231329605,100.0,19.05303,47.50084
+Top extension-term DFBETAS (pooled),26559,london_weekdays.csv,4312,london,weekdays,Private room,2,2586.37315082669,19.7366679590514,-0.13442,51.49814
+Top extension-term DFBETAS (pooled),41053,rome_weekdays.csv,2251,rome,weekdays,Private room,6,958.782409463914,16.7953566454893,12.51565,41.90816
+Top extension-term DFBETAS (pooled),45546,rome_weekends.csv,2257,rome,weekends,Private room,6,1281.88343113646,16.8069197673657,12.51565,41.90816
