@@ -1,0 +1,76 @@
+model,measure,value,coefficient,analysis_row,source_file,source_row_index
+S_C1,leverage,0.03137376000764006,,14511,budapest_weekdays.csv,1942
+S_C1,standardized,15.187451968456077,,3577,athens_weekdays.csv,1510
+S_C1,cook,0.008888065056866058,,26559,london_weekdays.csv,4312
+S_C1,dffits,0.7720287661971359,,26559,london_weekdays.csv,4312
+S_C1,max_dfbetas,0.6432714833015453,I((attr_index_norm - 13)^2),26559,london_weekdays.csv,4312
+S_dist,leverage,0.03954432272351855,,14511,budapest_weekdays.csv,1942
+S_dist,standardized,15.086403276726626,,3577,athens_weekdays.csv,1510
+S_dist,cook,0.00916432840750852,,9786,barcelona_weekends.csv,899
+S_dist,dffits,0.8352471831455188,,9786,barcelona_weekends.csv,899
+S_dist,max_dfbetas,0.6235232253007849,I((attr_index_norm - 13)^2),26559,london_weekdays.csv,4312
+S_attr,leverage,0.1190611281172268,,5961,athens_weekends.csv,1248
+S_attr,standardized,15.287456992532743,,3577,athens_weekdays.csv,1510
+S_attr,cook,0.02509919967468685,,2401,athens_weekdays.csv,330
+S_attr,dffits,-1.3813142346693208,,2401,athens_weekdays.csv,330
+S_attr,max_dfbetas,1.0973121335089384,athens:attr,2401,athens_weekdays.csv,330
+S_rest,leverage,0.03211579836098514,,14511,budapest_weekdays.csv,1942
+S_rest,standardized,15.057909727508568,,3577,athens_weekdays.csv,1510
+S_rest,cook,0.008585774203438458,,26559,london_weekdays.csv,4312
+S_rest,dffits,0.8081548721007953,,26559,london_weekdays.csv,4312
+S_rest,max_dfbetas,0.6488884440237843,I((attr_index_norm - 13)^2),26559,london_weekdays.csv,4312
+S_location,leverage,0.18332309790195422,,5961,athens_weekends.csv,1248
+S_location,standardized,15.115798246755277,,3577,athens_weekdays.csv,1510
+S_location,cook,0.019141022627595535,,16669,lisbon_weekdays.csv,90
+S_location,dffits,1.3414670302917766,,16669,lisbon_weekdays.csv,90
+S_location,max_dfbetas,0.97172376249042,lisbon:attr,16669,lisbon_weekdays.csv,90
+S_surface,leverage,0.2314895045210164,,14511,budapest_weekdays.csv,1942
+S_surface,standardized,15.220507169115082,,3577,athens_weekdays.csv,1510
+S_surface,cook,0.014303017807000171,,9770,barcelona_weekends.csv,883
+S_surface,dffits,-1.177964267767144,,9770,barcelona_weekends.csv,883
+S_surface,max_dfbetas,0.9975427182890508,barcelona:u2,9770,barcelona_weekends.csv,883
+S_capacity,leverage,0.03140904430026172,,14511,budapest_weekdays.csv,1942
+S_capacity,standardized,15.20775022543765,,3577,athens_weekdays.csv,1510
+S_capacity,cook,0.00815893068058438,,26559,london_weekdays.csv,4312
+S_capacity,dffits,0.7720946285515108,,26559,london_weekdays.csv,4312
+S_capacity,max_dfbetas,0.6432603742005967,I((attr_index_norm - 13)^2),26559,london_weekdays.csv,4312
+S_location_surface,leverage,0.31728012457288285,,14511,budapest_weekdays.csv,1942
+S_location_surface,standardized,15.289126764839823,,3577,athens_weekdays.csv,1510
+S_location_surface,cook,0.019539828921651254,,9770,barcelona_weekends.csv,883
+S_location_surface,dffits,-1.5567378632555735,,9770,barcelona_weekends.csv,883
+S_location_surface,max_dfbetas,1.1908499757164113,barcelona:u2,9770,barcelona_weekends.csv,883
+M130,leverage,0.31740488396326105,,14511,budapest_weekdays.csv,1942
+M130,standardized,15.31406310119336,,3577,athens_weekdays.csv,1510
+M130,cook,0.01863218222825493,,9770,barcelona_weekends.csv,883
+M130,dffits,-1.5564951698000598,,9770,barcelona_weekends.csv,883
+M130,max_dfbetas,1.190673742401797,barcelona:u2,9770,barcelona_weekends.csv,883
+S_heterogeneity,leverage,0.03141311994476543,,14511,budapest_weekdays.csv,1942
+S_heterogeneity,standardized,15.195632398224452,,3577,athens_weekdays.csv,1510
+S_heterogeneity,cook,0.009704910673932877,,9786,barcelona_weekends.csv,899
+S_heterogeneity,dffits,0.8595382136091608,,9786,barcelona_weekends.csv,899
+S_heterogeneity,max_dfbetas,0.6460554701899579,I((attr_index_norm - 13)^2),26559,london_weekdays.csv,4312
+M139,leverage,0.31751930346317453,,14511,budapest_weekdays.csv,1942
+M139,standardized,15.321613963130282,,3577,athens_weekdays.csv,1510
+M139,cook,0.016882950478489957,,9770,barcelona_weekends.csv,883
+M139,dffits,-1.5320547095298935,,9770,barcelona_weekends.csv,883
+M139,max_dfbetas,1.1721229169256226,barcelona:u2,9770,barcelona_weekends.csv,883
+M130_metro_raw,leverage,0.317417993759922,,14511,budapest_weekdays.csv,1942
+M130_metro_raw,standardized,15.315546371884931,,3577,athens_weekdays.csv,1510
+M130_metro_raw,cook,0.01709018255672847,,9770,barcelona_weekends.csv,883
+M130_metro_raw,dffits,-1.496405806159078,,9770,barcelona_weekends.csv,883
+M130_metro_raw,max_dfbetas,1.1416948308160761,barcelona:u2,9770,barcelona_weekends.csv,883
+M139_metro_raw,leverage,0.3175323803738737,,14511,budapest_weekdays.csv,1942
+M139_metro_raw,standardized,15.32315292485067,,3577,athens_weekdays.csv,1510
+M139_metro_raw,cook,0.015468878102719913,,9770,barcelona_weekends.csv,883
+M139_metro_raw,dffits,-1.471744180976036,,9770,barcelona_weekends.csv,883
+M139_metro_raw,max_dfbetas,1.1230199314222273,barcelona:u2,9770,barcelona_weekends.csv,883
+old_F,leverage,0.03421616296391352,,14511,budapest_weekdays.csv,1942
+old_F,standardized,15.187847502185864,,3577,athens_weekdays.csv,1510
+old_F,cook,0.00875697917869549,,26559,london_weekdays.csv,4312
+old_F,dffits,0.7720120477029035,,26559,london_weekdays.csv,4312
+old_F,max_dfbetas,0.642331748119642,I((attr_index_norm - 13)^2),26559,london_weekdays.csv,4312
+old_L,leverage,0.03141691083160811,,14511,budapest_weekdays.csv,1942
+old_L,standardized,15.185800210905656,,3577,athens_weekdays.csv,1510
+old_L,cook,0.0087679999048363,,26559,london_weekdays.csv,4312
+old_L,dffits,0.7724979926864342,,26559,london_weekdays.csv,4312
+old_L,max_dfbetas,0.6429283473962549,I((attr_index_norm - 13)^2),26559,london_weekdays.csv,4312

@@ -1,0 +1,3 @@
+split,n_train,n_holdout,n_training_coordinate_keys,n_holdout_coordinate_keys,n_shared_coordinate_keys,holdout_rows_at_training_coordinates
+stratified_offers,41071,10270,26953,9161,6188,6568
+grouped_coordinates,40952,10389,23940,5986,0,0

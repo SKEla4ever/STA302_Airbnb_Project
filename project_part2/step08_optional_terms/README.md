@@ -1,5 +1,7 @@
 # Step 8 · Optional terms in the Airbnb price model
 
+The [revised Step 8 analysis](../step08_reanalysis/README.md) contains the current Step 9 shortlist, course diagnostic plots and joint Box–Cox sensitivity. This page records the earlier optional-term review.
+
 **Carry two specifications into Step 9.** F is the Step 7.2 working full model, R3-I. C1 removes only distance to the nearest metro station (`metro_dist`). Keep Superhost status in both specifications because the original research question explicitly conditions on it. The complete review covers 24 formula terms and the intercept, grouped into 15 blocks. [Frozen candidate catalog](tables/candidate_catalog.csv) · [Term-by-term evidence](tables/term_review.csv)
 
 | ID | Model | Coefficients, including intercept | Removed df | Step 9 use |

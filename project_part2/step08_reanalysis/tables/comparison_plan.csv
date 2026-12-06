@@ -1,0 +1,20 @@
+model_a,model_b,nesting,block,df_added,purpose,method,check
+S_C1,S_dist,nested,D,9.0,city-specific centre-distance slopes,ordinary partial F and partial R2,"ordered column equality by SHA-256, common response and rows, observed rank increment"
+S_C1,S_attr,nested,A,9.0,city-specific attraction slopes,ordinary partial F and partial R2,"ordered column equality by SHA-256, common response and rows, observed rank increment"
+S_C1,S_rest,nested,R,9.0,city-specific log-restaurant slopes,ordinary partial F and partial R2,"ordered column equality by SHA-256, common response and rows, observed rank increment"
+S_C1,S_location,nested,LOC,27.0,all three city-specific location slopes,ordinary partial F and partial R2,"ordered column equality by SHA-256, common response and rows, observed rank increment"
+S_C1,S_surface,nested,Q,30.0,city-specific quadratic coordinate surface,ordinary partial F and partial R2,"ordered column equality by SHA-256, common response and rows, observed rank increment"
+S_C1,S_capacity,nested,K,6.0,five-level room-specific capacity,ordinary partial F and partial R2,"ordered column equality by SHA-256, common response and rows, observed rank increment"
+S_surface,S_location_surface,nested,LOC,27.0,all three city-specific location slopes,ordinary partial F and partial R2,"ordered column equality by SHA-256, common response and rows, observed rank increment"
+S_location,S_location_surface,nested,Q,30.0,city-specific quadratic coordinate surface,ordinary partial F and partial R2,"ordered column equality by SHA-256, common response and rows, observed rank increment"
+S_location_surface,M130,nested,K,6.0,five-level room-specific capacity,ordinary partial F and partial R2,"ordered column equality by SHA-256, common response and rows, observed rank increment"
+S_C1,S_heterogeneity,nested,H,9.0,city-specific weekend by room interaction,ordinary partial F and partial R2,"ordered column equality by SHA-256, common response and rows, observed rank increment"
+M130,M139,nested,H,9.0,city-specific weekend by room interaction,ordinary partial F and partial R2,"ordered column equality by SHA-256, common response and rows, observed rank increment"
+M130,M130_metro_raw,nested,metro,1.0,common raw metro distance,ordinary partial F and partial R2,"ordered column equality by SHA-256, common response and rows, observed rank increment"
+M139,M139_metro_raw,nested,metro,1.0,common raw metro distance,ordinary partial F and partial R2,"ordered column equality by SHA-256, common response and rows, observed rank increment"
+M130_metro_raw,M139_metro_raw,nested,H,9.0,city-specific weekend by room interaction,ordinary partial F and partial R2,"ordered column equality by SHA-256, common response and rows, observed rank increment"
+S_C1,old_F,nested,metro,1.0,common raw metro distance,ordinary partial F and partial R2,"ordered column equality by SHA-256, common response and rows, observed rank increment"
+S_C1,old_L,nested,log_metro,1.0,common log metro distance,ordinary partial F and partial R2,"ordered column equality by SHA-256, common response and rows, observed rank increment"
+old_F,old_L,nonnested,,,historical reference,same-scale IC and diagnostics only,adding log metro to old_F raises rank to 69; both individual ranks are 68
+old_F,M130,nonnested,,,historical reference,same-scale IC and diagnostics only,adding raw metro to M130 raises rank to 131; old_F is smaller
+old_F,M139,nonnested,,,historical reference,same-scale IC and diagnostics only,adding raw metro to M139 raises rank to 140; old_F is smaller

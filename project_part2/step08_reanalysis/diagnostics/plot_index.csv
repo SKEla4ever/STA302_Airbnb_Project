@@ -1,0 +1,90 @@
+model,plot_section,page
+S_C1,Model diagnostics,2
+S_C1,Numeric predictors,3
+S_C1,Categorical predictors,4
+S_C1,Influence,5
+S_location_surface,Model diagnostics,6
+S_location_surface,Numeric predictors,7
+S_location_surface,Categorical predictors,8
+S_location_surface,Influence,9
+M130,Model diagnostics,10
+M130,Numeric predictors,11
+M130,Categorical predictors,12
+M130,Influence,13
+M139,Model diagnostics,14
+M139,Numeric predictors,15
+M139,Categorical predictors,16
+M139,Influence,17
+M130_joint_BC,Model diagnostics,18
+M130_joint_BC,Numeric predictors,19
+M130_joint_BC,Categorical predictors,20
+M130_joint_BC,Influence,21
+M139_joint_BC,Model diagnostics,22
+M139_joint_BC,Numeric predictors,23
+M139_joint_BC,Categorical predictors,24
+M139_joint_BC,Influence,25
+M130_metro_raw,Model diagnostics,26
+M130_metro_raw,Numeric predictors,27
+M130_metro_raw,Categorical predictors,28
+M130_metro_raw,Influence,29
+M139_metro_raw,Model diagnostics,30
+M139_metro_raw,Numeric predictors,31
+M139_metro_raw,Categorical predictors,32
+M139_metro_raw,Influence,33
+S_dist,Model diagnostics,34
+S_dist,Numeric predictors,35
+S_dist,Categorical predictors,36
+S_dist,Influence,37
+S_attr,Model diagnostics,38
+S_attr,Numeric predictors,39
+S_attr,Categorical predictors,40
+S_attr,Influence,41
+S_rest,Model diagnostics,42
+S_rest,Numeric predictors,43
+S_rest,Categorical predictors,44
+S_rest,Influence,45
+S_location,Model diagnostics,46
+S_location,Numeric predictors,47
+S_location,Categorical predictors,48
+S_location,Influence,49
+S_surface,Model diagnostics,50
+S_surface,Numeric predictors,51
+S_surface,Categorical predictors,52
+S_surface,Influence,53
+S_capacity,Model diagnostics,54
+S_capacity,Numeric predictors,55
+S_capacity,Categorical predictors,56
+S_capacity,Influence,57
+S_heterogeneity,Model diagnostics,58
+S_heterogeneity,Numeric predictors,59
+S_heterogeneity,Categorical predictors,60
+S_heterogeneity,Influence,61
+old_F,Model diagnostics,62
+old_F,Numeric predictors,63
+old_F,Categorical predictors,64
+old_F,Influence,65
+old_L,Model diagnostics,66
+old_L,Numeric predictors,67
+old_L,Categorical predictors,68
+old_L,Influence,69
+M130_X_BC,Model diagnostics,70
+M130_X_BC,Numeric predictors,71
+M130_X_BC,Categorical predictors,72
+M130_X_BC,Influence,73
+M130_Y_BC,Model diagnostics,74
+M130_Y_BC,Numeric predictors,75
+M130_Y_BC,Categorical predictors,76
+M130_Y_BC,Influence,77
+M139_X_BC,Model diagnostics,78
+M139_X_BC,Numeric predictors,79
+M139_X_BC,Categorical predictors,80
+M139_X_BC,Influence,81
+M139_Y_BC,Model diagnostics,82
+M139_Y_BC,Numeric predictors,83
+M139_Y_BC,Categorical predictors,84
+M139_Y_BC,Influence,85
+Shared,Residuals in archived file order,86
+Shared,Predictor pairs / Log models / raw metro,87
+Shared,Predictor pairs / Old log-metro model,88
+Shared,Predictor pairs / Joint Box-Cox,89
+Shared,Predictor pairs / Predictor-only Box-Cox,90

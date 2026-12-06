@@ -1,0 +1,84 @@
+check,expected,observed,absolute_tolerance,passed
+processed CSV equals pinned Git blob,7e0512660309b22577aa51ba3534902862270aa1,7e0512660309b22577aa51ba3534902862270aa1,0.0,True
+whole eligible raw-source key set and source fields aligned (load_data verified),True,True,0.0,True
+ordered analysis_row contiguous from 1,True,True,0.0,True
+S_C1 expected full design rank,67,67,0.0,True
+S_C1 sample size,51341,51341,0.0,True
+S_C1 archived RSE,0.32759246816221343,0.3275924681622135,1e-10,True
+S_dist expected full design rank,76,76,0.0,True
+S_dist sample size,51341,51341,0.0,True
+S_dist archived RSE,0.32595669254528065,0.3259566925452807,1e-10,True
+S_attr expected full design rank,76,76,0.0,True
+S_attr sample size,51341,51341,0.0,True
+S_attr archived RSE,0.32531484441176506,0.32531484441176506,1e-10,True
+S_rest expected full design rank,76,76,0.0,True
+S_rest sample size,51341,51341,0.0,True
+S_rest archived RSE,0.3248435009465798,0.3248435009465798,1e-10,True
+S_location expected full design rank,94,94,0.0,True
+S_location sample size,51341,51341,0.0,True
+S_location archived RSE,0.32403254990622277,0.3240325499062228,1e-10,True
+S_surface expected full design rank,97,97,0.0,True
+S_surface sample size,51341,51341,0.0,True
+S_surface archived RSE,0.32473548737722285,0.3247354873772229,1e-10,True
+S_capacity expected full design rank,73,73,0.0,True
+S_capacity sample size,51341,51341,0.0,True
+S_capacity archived RSE,0.32742570508431346,0.3274257050843135,1e-10,True
+S_location_surface expected full design rank,124,124,0.0,True
+S_location_surface sample size,51341,51341,0.0,True
+S_location_surface archived RSE,0.3220640977590117,0.3220640977590117,1e-10,True
+M130 expected full design rank,130,130,0.0,True
+M130 sample size,51341,51341,0.0,True
+M130 archived RSE,0.32188048351479553,0.3218804835147955,1e-10,True
+S_heterogeneity expected full design rank,76,76,0.0,True
+S_heterogeneity sample size,51341,51341,0.0,True
+S_heterogeneity archived RSE,0.3274939457204664,0.3274939457204664,1e-10,True
+M139 expected full design rank,139,139,0.0,True
+M139 sample size,51341,51341,0.0,True
+M139 archived RSE,0.3217834930989569,0.3217834930989569,1e-10,True
+M130_metro_raw expected full design rank,131,131,0.0,True
+M130_metro_raw sample size,51341,51341,0.0,True
+M139_metro_raw expected full design rank,140,140,0.0,True
+M139_metro_raw sample size,51341,51341,0.0,True
+old_F expected full design rank,68,68,0.0,True
+old_F sample size,51341,51341,0.0,True
+old_F archived RSE,0.3275951527986577,0.32759515279865775,1e-10,True
+old_F plus log metro full rank; old_F and old_L nonnested,69,69,0.0,True
+old_L expected full design rank,68,68,0.0,True
+old_L sample size,51341,51341,0.0,True
+old_L archived RSE,0.3275907447746823,0.3275907447746823,1e-10,True
+S_C1 to S_dist: ordered reduced design columns equal columns in full,True,True,0.0,True
+S_C1 to S_dist: difference in ranks,9,9,0.0,True
+S_C1 to S_attr: ordered reduced design columns equal columns in full,True,True,0.0,True
+S_C1 to S_attr: difference in ranks,9,9,0.0,True
+S_C1 to S_rest: ordered reduced design columns equal columns in full,True,True,0.0,True
+S_C1 to S_rest: difference in ranks,9,9,0.0,True
+S_C1 to S_location: ordered reduced design columns equal columns in full,True,True,0.0,True
+S_C1 to S_location: difference in ranks,27,27,0.0,True
+S_C1 to S_surface: ordered reduced design columns equal columns in full,True,True,0.0,True
+S_C1 to S_surface: difference in ranks,30,30,0.0,True
+S_C1 to S_capacity: ordered reduced design columns equal columns in full,True,True,0.0,True
+S_C1 to S_capacity: difference in ranks,6,6,0.0,True
+S_surface to S_location_surface: ordered reduced design columns equal columns in full,True,True,0.0,True
+S_surface to S_location_surface: difference in ranks,27,27,0.0,True
+S_location to S_location_surface: ordered reduced design columns equal columns in full,True,True,0.0,True
+S_location to S_location_surface: difference in ranks,30,30,0.0,True
+S_location_surface to M130: ordered reduced design columns equal columns in full,True,True,0.0,True
+S_location_surface to M130: difference in ranks,6,6,0.0,True
+S_C1 to S_heterogeneity: ordered reduced design columns equal columns in full,True,True,0.0,True
+S_C1 to S_heterogeneity: difference in ranks,9,9,0.0,True
+M130 to M139: ordered reduced design columns equal columns in full,True,True,0.0,True
+M130 to M139: difference in ranks,9,9,0.0,True
+M130 to M130_metro_raw: ordered reduced design columns equal columns in full,True,True,0.0,True
+M130 to M130_metro_raw: difference in ranks,1,1,0.0,True
+M139 to M139_metro_raw: ordered reduced design columns equal columns in full,True,True,0.0,True
+M139 to M139_metro_raw: difference in ranks,1,1,0.0,True
+M130_metro_raw to M139_metro_raw: ordered reduced design columns equal columns in full,True,True,0.0,True
+M130_metro_raw to M139_metro_raw: difference in ranks,9,9,0.0,True
+S_C1 to old_F: ordered reduced design columns equal columns in full,True,True,0.0,True
+S_C1 to old_F: difference in ranks,1,1,0.0,True
+S_C1 to old_L: ordered reduced design columns equal columns in full,True,True,0.0,True
+S_C1 to old_L: difference in ranks,1,1,0.0,True
+M130 to M139 ordinary F archived,4.430688199404514,4.430688199403538,1e-08,True
+M130 common reference percent,0.1556,0.1555950137369808,5e-05,True
+M139 sample_offer_weighted reference percent,0.8396,0.8395930825325639,5e-05,True
+M130_metro_raw common reference percent,0.14969909197029366,0.149699091972413,5e-05,True
