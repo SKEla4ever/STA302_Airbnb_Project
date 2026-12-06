@@ -1,0 +1,45 @@
+city,day_type,room_type,offers,superhost_offers,superhost_pct
+All cities,weekdays,Private room,9326,2142,22.96804632211023
+All cities,weekdays,Entire home/apt,15994,4431,27.704139052144555
+All cities,weekends,Private room,9367,2105,22.47250987509341
+All cities,weekends,Entire home/apt,16654,4513,27.098594932148433
+amsterdam,weekdays,Private room,559,207,37.0304114490161
+amsterdam,weekdays,Entire home/apt,538,114,21.189591078066915
+amsterdam,weekends,Private room,385,133,34.54545454545455
+amsterdam,weekends,Entire home/apt,588,133,22.61904761904762
+athens,weekdays,Private room,201,55,27.363184079601986
+athens,weekdays,Entire home/apt,2447,1088,44.462607274213326
+athens,weekends,Private room,196,50,25.510204081632654
+athens,weekends,Entire home/apt,2425,1070,44.123711340206185
+barcelona,weekdays,Private room,1185,219,18.48101265822785
+barcelona,weekdays,Entire home/apt,362,62,17.12707182320442
+barcelona,weekends,Private room,1094,202,18.46435100548446
+barcelona,weekends,Entire home/apt,180,30,16.666666666666664
+berlin,weekdays,Private room,775,225,29.03225806451613
+berlin,weekdays,Entire home/apt,474,114,24.050632911392405
+berlin,weekends,Private room,754,209,27.718832891246688
+berlin,weekends,Entire home/apt,408,85,20.833333333333336
+budapest,weekdays,Private room,216,60,27.77777777777778
+budapest,weekdays,Entire home/apt,1851,705,38.087520259319284
+budapest,weekends,Private room,203,55,27.093596059113302
+budapest,weekends,Entire home/apt,1738,704,40.50632911392405
+lisbon,weekdays,Private room,894,155,17.337807606263983
+lisbon,weekdays,Entire home/apt,1928,448,23.236514522821576
+lisbon,weekends,Private room,917,164,17.884405670665213
+lisbon,weekends,Entire home/apt,1950,452,23.17948717948718
+london,weekdays,Private room,2625,475,18.095238095238095
+london,weekdays,Entire home/apt,1966,201,10.22380467955239
+london,weekends,Private room,2934,588,20.040899795501023
+london,weekends,Entire home/apt,2418,303,12.531017369727046
+paris,weekdays,Private room,758,131,17.282321899736147
+paris,weekdays,Entire home/apt,2325,295,12.688172043010754
+paris,weekends,Private room,769,128,16.644993498049416
+paris,weekends,Entire home/apt,2742,379,13.822027716994894
+rome,weekdays,Private room,1731,516,29.809358752166375
+rome,weekdays,Entire home/apt,2754,994,36.09295570079884
+rome,weekends,Private room,1723,477,27.68427161926872
+rome,weekends,Entire home/apt,2807,961,34.23583897399359
+vienna,weekdays,Private room,382,99,25.916230366492147
+vienna,weekdays,Entire home/apt,1349,410,30.392883617494444
+vienna,weekends,Private room,392,99,25.255102040816325
+vienna,weekends,Entire home/apt,1398,396,28.32618025751073
