@@ -1,0 +1,35 @@
+scenario,analysis_row,source_file,source_row_index
+M6 top 10 Cook,26559,london_weekdays.csv,4312
+M6 top 10 Cook,31285,london_weekends.csv,4449
+M6 top 10 Cook,13821,budapest_weekdays.csv,1249
+M6 top 10 Cook,9786,barcelona_weekends.csv,899
+M6 top 10 Cook,9785,barcelona_weekends.csv,898
+M6 top 10 Cook,16505,budapest_weekends.csv,1873
+M6 top 10 Cook,8403,barcelona_weekdays.csv,1065
+M6 top 10 Cook,8402,barcelona_weekdays.csv,1064
+M6 top 10 Cook,48030,vienna_weekdays.csv,210
+M6 top 10 Cook,50429,vienna_weekends.csv,879
+M6 top 5 focal DFBETAS,48030,vienna_weekdays.csv,210
+M6 top 5 focal DFBETAS,50429,vienna_weekends.csv,879
+M6 top 5 focal DFBETAS,9785,barcelona_weekends.csv,898
+M6 top 5 focal DFBETAS,9786,barcelona_weekends.csv,899
+M6 top 5 focal DFBETAS,9381,barcelona_weekends.csv,494
+M6 top 5 leverage,14511,budapest_weekdays.csv,1942
+M6 top 5 leverage,12571,berlin_weekends.csv,1199
+M6 top 5 leverage,16473,budapest_weekends.csv,1838
+M6 top 5 leverage,13597,budapest_weekdays.csv,1025
+M6 top 5 leverage,12570,berlin_weekends.csv,1198
+Highest 5 advertised prices,3577,athens_weekdays.csv,1510
+Highest 5 advertised prices,34524,paris_weekdays.csv,2348
+Highest 5 advertised prices,24148,london_weekdays.csv,1886
+Highest 5 advertised prices,48030,vienna_weekdays.csv,210
+Highest 5 advertised prices,50429,vienna_weekends.csv,879
+Top extension-term DFBETAS (pooled),2746,athens_weekdays.csv,676
+Top extension-term DFBETAS (pooled),3577,athens_weekdays.csv,1510
+Top extension-term DFBETAS (pooled),11214,berlin_weekdays.csv,1085
+Top extension-term DFBETAS (pooled),12396,berlin_weekends.csv,1022
+Top extension-term DFBETAS (pooled),13821,budapest_weekdays.csv,1249
+Top extension-term DFBETAS (pooled),16397,budapest_weekends.csv,1762
+Top extension-term DFBETAS (pooled),26559,london_weekdays.csv,4312
+Top extension-term DFBETAS (pooled),41053,rome_weekdays.csv,2251
+Top extension-term DFBETAS (pooled),45546,rome_weekends.csv,2257

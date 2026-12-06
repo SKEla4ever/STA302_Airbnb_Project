@@ -1,0 +1,86 @@
+metric,expected,observed,absolute_error,tolerance,passed,engine
+processed_csv_md5,f7d6b14e061b29e3f19a88412b20d4e5,f7d6b14e061b29e3f19a88412b20d4e5,,,True,Python / Step 7.2 QR
+source_keys_match_pinned_order,True,True,,,True,Python / Step 7.2 QR
+source_file_and_row_unique,True,True,,,True,Python / Step 7.2 QR
+analysis_row_is_original_sequence,True,True,,,True,Python / Step 7.2 QR
+source_file_matches_city_and_day,True,True,,,True,Python / Step 7.2 QR
+fitted_rows_in_source_order,True,True,,,True,Python / Step 7.2 QR
+fitted_log_response_in_source_order,True,True,,,True,Python / Step 7.2 QR
+bedroom_group_matches_source,True,True,,,True,Python / Step 7.2 QR
+city_levels,amsterdam | athens | barcelona | berlin | budapest | lisbon | london | paris | rome | vienna,amsterdam | athens | barcelona | berlin | budapest | lisbon | london | paris | rome | vienna,,,True,Python / Step 7.2 QR
+city_treatment_coding,True,True,,,True,Python / Step 7.2 QR
+day_type_levels,weekdays | weekends,weekdays | weekends,,,True,Python / Step 7.2 QR
+day_type_treatment_coding,True,True,,,True,Python / Step 7.2 QR
+room_type_levels,Private room | Entire home/apt,Private room | Entire home/apt,,,True,Python / Step 7.2 QR
+room_type_treatment_coding,True,True,,,True,Python / Step 7.2 QR
+bedroom_group_levels,Studio | 1 | 2 | 3+,Studio | 1 | 2 | 3+,,,True,Python / Step 7.2 QR
+bedroom_group_treatment_coding,True,True,,,True,Python / Step 7.2 QR
+host_is_superhost_levels,Non-Superhost | Superhost,Non-Superhost | Superhost,,,True,Python / Step 7.2 QR
+host_is_superhost_treatment_coding,True,True,,,True,Python / Step 7.2 QR
+host_portfolio_levels,Single offer | 2-4 offers | 5+ offers,Single offer | 2-4 offers | 5+ offers,,,True,Python / Step 7.2 QR
+host_portfolio_treatment_coding,True,True,,,True,Python / Step 7.2 QR
+lng_within_city_centering_max_error,0,0.0,0.0,1e-12,True,Python / Step 7.2 QR
+lng_max_abs_centered_city_mean,0,2.61433716040105e-15,2.61433716040105e-15,1e-12,True,Python / Step 7.2 QR
+lat_within_city_centering_max_error,0,0.0,0.0,1e-12,True,Python / Step 7.2 QR
+lat_max_abs_centered_city_mean,0,5.533268043870359e-15,5.533268043870359e-15,1e-12,True,Python / Step 7.2 QR
+terms_match_step72_formula,True,True,,,True,Python / Step 7.2 QR
+full_rank,True,True,,,True,Python / Step 7.2 QR
+coefficient_count,68,68,0.0,0.0,True,Python / Step 7.2 QR
+residual_df,51273,51273,0.0,0.0,True,Python / Step 7.2 QR
+n,51341,51341,0.0,0.0,True,Python / Step 7.2 QR
+rank,68,68,0.0,0.0,True,Python / Step 7.2 QR
+sse,5502.545764465419,5502.545764465419,0.0,1e-07,True,Python / Step 7.2 QR
+rse,0.3275951527986577,0.3275951527986577,0.0,1e-10,True,Python / Step 7.2 QR
+adjusted_r2,0.6977165219778846,0.6977165219778846,0.0,1e-10,True,Python / Step 7.2 QR
+aic,31178.67950187838,31178.67950187838,0.0,1e-07,True,Python / Step 7.2 QR
+bic,31789.070402201927,31789.070402201927,0.0,1e-07,True,Python / Step 7.2 QR
+focal_log,0.0020179551197143,0.002017955119714391,9.063930161978817e-17,1e-10,True,Python / Step 7.2 QR
+focal_se,0.0066295174577129,0.006629517457712963,6.245004513516506e-17,1e-10,True,Python / Step 7.2 QR
+ci_low_log,-0.0109759670703023,-0.010975967070302305,5.204170427930421e-18,1e-10,True,Python / Step 7.2 QR
+ci_high_log,0.015011877309731,0.015011877309731088,8.847089727481716e-17,1e-10,True,Python / Step 7.2 QR
+ratio_of_ratios,1.002019992561405,1.002019992561405,0.0,1e-10,True,Python / Step 7.2 QR
+focal_pct,0.2019992561405115,0.20199925614051156,5.551115123125783e-17,1e-10,True,Python / Step 7.2 QR
+ci_low_pct,-1.091595092285086,-1.0915950922850859,2.220446049250313e-16,1e-10,True,Python / Step 7.2 QR
+ci_high_pct,1.5125121499601024,1.5125121499601024,0.0,1e-10,True,Python / Step 7.2 QR
+processed_git_blob,7e0512660309b22577aa51ba3534902862270aa1,7e0512660309b22577aa51ba3534902862270aa1,,,True,Step 9
+pinned_source/step07_1_manual_combinations/models.py,d44457de9ed2564024aff033e08423f936852467,d44457de9ed2564024aff033e08423f936852467,,,True,Step 9
+pinned_source/step07_2_constrained_selection/catalog.py,0e71f50e941a6dba37a4fd3413a5a7a4497341b5,0e71f50e941a6dba37a4fd3413a5a7a4497341b5,,,True,Step 9
+pinned_source/step07_2_constrained_selection/tables/catalog_comparison.csv,4981250f50fa2dd14857bba88f1e47b95692be49,4981250f50fa2dd14857bba88f1e47b95692be49,,,True,Step 9
+pinned_source/step07_2_constrained_selection/tables/log_metro_sensitivity.csv,d69221a72c2e3748c76a4e4350fdadff0c6e3f66,d69221a72c2e3748c76a4e4350fdadff0c6e3f66,,,True,Step 9
+pinned_source/step07_2_constrained_selection/tables/matched_deletion_cases.csv,08b599ae09cffb229056b539813d162d9e2a1858,08b599ae09cffb229056b539813d162d9e2a1858,,,True,Step 9
+portfolio_flags_valid,True,True,,,True,Step 9
+host_portfolio_matches_source_flags,True,True,,,True,Step 9
+frozen_F_C1_catalog,True,True,,,True,Step 9
+positive_finite_log_inputs,True,True,,,True,Step 9
+L_archived_formula,log(realSum) ~ city * day_type + city * room_type + day_type * room_type + person_capacity + bedroom_group + cleanliness_rating + I((cleanliness_rating - 9)^2) + guest_satisfaction_overall + I((guest_satisfaction_overall - 93)^2) + host_is_superhost + dist + log(metro_dist) + attr_index_norm + I((attr_index_norm - 13)^2) + host_portfolio + log(rest_index_norm) + lng_c + lat_c + city:lng_c + city:lat_c + room_type:person_capacity,log(realSum) ~ city * day_type + city * room_type + day_type * room_type + person_capacity + bedroom_group + cleanliness_rating + I((cleanliness_rating - 9)^2) + guest_satisfaction_overall + I((guest_satisfaction_overall - 93)^2) + host_is_superhost + dist + log(metro_dist) + attr_index_norm + I((attr_index_norm - 13)^2) + host_portfolio + log(rest_index_norm) + lng_c + lat_c + city:lng_c + city:lat_c + room_type:person_capacity,,,True,Step 9
+L_n,51341,51341,0.0,0.0,True,Step 9
+L_rank,68,68,0.0,0.0,True,Step 9
+L_sse,5502.397684188518,5502.397684188518,0.0,1e-07,True,Step 9
+L_rse,0.3275907447746823,0.3275907447746823,0.0,1e-10,True,Step 9
+L_adjusted_r2,0.6977246567982103,0.6977246567982103,0.0,1e-10,True,Step 9
+L_aic,31177.29783380671,31177.29783380671,0.0,1e-07,True,Step 9
+L_bic,31787.688734130257,31787.688734130257,0.0,1e-07,True,Step 9
+L_focal_log,0.002044885681869,0.0020448856818690913,9.150666335777657e-17,1e-10,True,Step 9
+L_focal_se,0.0066293920129874,0.006629392012987465,6.505213034913027e-17,1e-10,True,Step 9
+L_ci_low_log,-0.0109487906351994,-0.010948790635199438,3.8163916471489756e-17,1e-10,True,Step 9
+L_ci_high_log,0.0150385619989376,0.015038561998937619,1.9081958235744878e-17,1e-10,True,Step 9
+L_ratio_of_ratios,1.0020469778864585,1.0020469778864585,0.0,1e-10,True,Step 9
+L_focal_pct,0.2046977886458399,0.2046977886458399,0.0,1e-10,True,Step 9
+L_ci_low_pct,-1.0889070779128247,-1.0889070779128247,0.0,1e-10,True,Step 9
+L_ci_high_pct,1.515221015939861,1.515221015939861,0.0,1e-10,True,Step 9
+F_identical_ordered_rows,True,True,,,True,Step 9
+F_identical_response,True,True,,,True,Step 9
+F_finite_design,True,True,,,True,Step 9
+F_full_rank,68,68,0.0,0.0,True,Step 9
+C1_identical_ordered_rows,True,True,,,True,Step 9
+C1_identical_response,True,True,,,True,Step 9
+C1_finite_design,True,True,,,True,Step 9
+C1_full_rank,67,67,0.0,0.0,True,Step 9
+L_identical_ordered_rows,True,True,,,True,Step 9
+L_identical_response,True,True,,,True,Step 9
+L_finite_design,True,True,,,True,Step 9
+L_full_rank,68,68,0.0,0.0,True,Step 9
+F_shares_C1_design,True,True,,,True,Step 9
+F_additional_column_values,True,True,,,True,Step 9
+L_shares_C1_design,True,True,,,True,Step 9
+L_additional_column_values,True,True,,,True,Step 9
