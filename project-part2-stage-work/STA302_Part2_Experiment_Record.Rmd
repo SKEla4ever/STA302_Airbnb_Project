@@ -1,0 +1,664 @@
+---
+title: "Weekend pricing across Airbnb room types"
+subtitle: "STA302 Part 2 · Group 199 · Experimental record"
+output:
+  html_document:
+    toc: true
+    toc_depth: 2
+    code_folding: show
+    self_contained: true
+    math_method: mathml
+---
+
+Across ten European cities, how does the adjusted weekend-to-weekday price ratio for entire homes compare with that for private rooms? Each observation is an advertised price in EUR for two guests staying two nights. [Gyódi and Nawaro (2021), source data](https://doi.org/10.5281/zenodo.4446043)
+
+## 1. Setup and data preparation
+
+The 20 original CSVs are read from `../project_part1_final/data/raw/` in this repository. A standalone copy can instead use `data/raw/` beside this Rmd. Install R and the packages once with `install.packages(c("rmarkdown", "knitr", "base64enc"))`. In RStudio, select **Knit**, or run `rmarkdown::render("STA302_Part2_Experiment_Record.Rmd")` from this directory in an R session with Pandoc available. The original validation split is embedded. Run all chunks in order when executing interactively.
+
+```{r setup}
+knitr::opts_chunk$set(echo = TRUE, warning = TRUE, message = FALSE,
+                      fig.align = "center", fig.width = 8, fig.height = 4, dpi = 100)
+options(contrasts = c("contr.treatment", "contr.poly"), na.action = "na.fail",
+        width = 100, knitr.kable.NA = "")
+if (!requireNamespace("base64enc", quietly = TRUE)) {
+  stop('Missing R package base64enc. Run install.packages("base64enc") before knitting.')
+}
+cities <- c("amsterdam", "athens", "barcelona", "berlin", "budapest", "lisbon",
+            "london", "paris", "rome", "vienna")
+days <- c("weekdays", "weekends")
+files <- sort(as.vector(outer(cities, days, function(x, y) paste0(x, "_", y, ".csv"))))
+raw_dirs <- c("data/raw", "../project_part1_final/data/raw", "project_part1_final/data/raw",
+              "STA302_FinalProject_Group199 copy/data/raw")
+raw_dir <- raw_dirs[vapply(raw_dirs, function(x) all(file.exists(file.path(x, files))), logical(1))][1]
+if (is.na(raw_dir)) {
+  stop("Cannot find all 20 original city/day CSVs. Checked relative to ", getwd(), ": ",
+       paste(raw_dirs, collapse = ", "), ". Knit from this Rmd's directory.")
+}
+raw <- do.call(rbind, lapply(files, function(file) {
+  a <- read.csv(file.path(raw_dir, file), check.names = FALSE, stringsAsFactors = FALSE)
+  names(a)[1] <- "source_row_index"
+  parts <- strsplit(sub("\\.csv$", "", file), "_", fixed = TRUE)[[1]]
+  a$source_file <- file
+  a$city <- parts[1]
+  a$day_type <- parts[2]
+  a
+}))
+
+# Keep the two prespecified room types and preserve source identifiers in the original file order.
+rooms <- c("Private room", "Entire home/apt")
+stopifnot(setequal(raw$room_type, c(rooms, "Shared room")), !anyNA(raw$room_type))
+d <- raw[raw$room_type %in% rooms, ]
+rownames(d) <- NULL
+d$analysis_row <- seq_len(nrow(d))
+super <- tolower(as.character(d$host_is_superhost))
+stopifnot(all(super %in% c("true", "false")), all(d$multi %in% 0:1),
+          all(d$biz %in% 0:1), !any(d$multi == 1 & d$biz == 1))
+d$city <- factor(d$city, levels = cities)
+d$day_type <- factor(d$day_type, levels = days)
+d$room_type <- factor(d$room_type, levels = rooms)
+d$host_is_superhost <- factor(ifelse(super == "true", "Superhost", "Non-Superhost"),
+                              levels = c("Non-Superhost", "Superhost"))
+d$host_portfolio <- factor(ifelse(d$biz == 1, "5+ offers",
+                                 ifelse(d$multi == 1, "2-4 offers", "Single offer")),
+                           levels = c("Single offer", "2-4 offers", "5+ offers"))
+d$bedroom_group <- factor(pmin(d$bedrooms, 3), levels = 0:3, labels = c("Studio", "1", "2", "3+"))
+factors <- c("city", "day_type", "room_type", "bedroom_group", "host_is_superhost", "host_portfolio")
+numbers <- c("realSum", "person_capacity", "bedrooms", "cleanliness_rating", "guest_satisfaction_overall",
+             "dist", "metro_dist", "attr_index_norm", "rest_index_norm", "lng", "lat")
+missing <- sum(is.na(d[c(factors, numbers)]))
+positive <- c("realSum", "metro_dist", "dist", "attr_index_norm", "rest_index_norm",
+              "cleanliness_rating", "guest_satisfaction_overall")
+stopifnot(nrow(raw) == 51707L, nrow(d) == 51341L, missing == 0,
+          all(is.finite(as.matrix(d[numbers]))), all(as.matrix(d[positive]) > 0),
+          !anyDuplicated(d[c("source_file", "source_row_index")]))
+knitr::kable(data.frame(stage = c("Imported", "Shared rooms excluded", "Eligible", "Missing model entries"),
+                        count = c(nrow(raw), nrow(raw) - nrow(d), nrow(d), missing)))
+knitr::kable(data.frame(predictor = factors, reference = vapply(d[factors], function(x) levels(x)[1], "")),
+             row.names = FALSE, caption = "Treatment reference levels. Both distance variables are in km.")
+```
+
+```{r model-summaries}
+focal <- "day_typeweekends:room_typeEntire home/apt"
+focal_result <- function(fit) {
+  ci <- confint(fit, parm = focal)
+  setNames(100 * expm1(c(unname(coef(fit)[focal]), as.numeric(ci))), c("estimate", "lower", "upper"))
+}
+compare_fits <- function(models, changes) {
+  do.call(rbind, lapply(seq_along(models), function(i) {
+    fit <- models[[i]]
+    s <- summary(fit)
+    contrast <- if (names(models)[i] == "M139") rep(NA_real_, 3) else focal_result(fit)
+    data.frame(model = names(models)[i], change = changes[i], n = nobs(fit), k = fit$rank,
+               adj_R2 = s$adj.r.squared, RSE = s$sigma, AIC = AIC(fit), BIC = BIC(fit),
+               focal_pct = contrast[1], lower_pct = contrast[2], upper_pct = contrast[3],
+               row.names = NULL)
+  }))
+}
+```
+
+## 2. Initial model and influence check
+
+```{r initial-influence}
+m_initial <- lm(realSum ~ city * day_type + city * room_type + day_type * room_type +
+  person_capacity + bedrooms + cleanliness_rating + guest_satisfaction_overall +
+  host_is_superhost + dist + metro_dist + attr_index_norm + host_portfolio, data = d)
+n <- nobs(m_initial)
+k <- m_initial$rank
+cook0 <- cooks.distance(m_initial)
+dfb0 <- abs(dfbetas(m_initial))
+screen0 <- cbind(abs(rstandard(m_initial)), hatvalues(m_initial), cook0,
+                 abs(dffits(m_initial)), apply(dfb0, 1, max), dfb0[, focal])
+cut0 <- c(4, 2*k/n, qf(.5, k, n-k), 2*sqrt(k/n), 2/sqrt(n), 2/sqrt(n))
+knitr::kable(data.frame(Measure = c("|Standardized residual|", "Leverage", "Cook's D",
+  "|DFFITS|", "Max |DFBETAS|", "Focal |DFBETAS|"), Cutoff = cut0,
+  Maximum = apply(screen0, 2, max), Flagged = colSums(sweep(screen0, 2, cut0, ">"))),
+  digits = 5, row.names = FALSE)
+```
+
+```{r initial-sensitivity}
+# Gap_EUR is the weekend-minus-weekday gap for entire homes minus the gap for private rooms.
+# Use the original fitted-price deciles for both case-deletion refits.
+ord0 <- order(cook0, decreasing = TRUE)
+raw_breaks <- quantile(fitted(m_initial), 0:10/10, names = FALSE)
+raw_breaks[c(1, 11)] <- c(-Inf, Inf)
+sd_ratio <- function(x, group) {
+  s <- tapply(x, group, sd)
+  max(s) / min(s)
+}
+raw_sensitivity <- lapply(c(0, 1, 10), function(j) {
+  fit <- if (j == 0) m_initial else update(m_initial, data = d[-ord0[seq_len(j)], ])
+  lim <- confint(fit, focal)
+  data.frame(Top_Cook_omitted = j, n = nobs(fit), Gap_EUR = unname(coef(fit)[focal]),
+    Lower_EUR = lim[1], Upper_EUR = lim[2],
+    Decile_SD_ratio = sd_ratio(resid(fit), cut(fitted(fit), raw_breaks)))
+})
+knitr::kable(do.call(rbind, raw_sensitivity), digits = 3, row.names = FALSE)
+# The source audit supported retaining the flagged offers. Unequal spread persists.
+rm(dfb0, screen0)
+```
+
+```{r initial-plots, fig.width=8, fig.height=3.5}
+par(mfrow = c(1, 2), mar = c(4, 4, 2, 1))
+plot(fitted(m_initial), resid(m_initial), pch = ".", col = "grey45",
+     xlab = "Fitted price (EUR)", ylab = "Residual (EUR)", main = "Initial raw-price fit")
+abline(h = 0, col = "steelblue4")
+z <- rstandard(m_initial)
+qqnorm(z, pch = ".", main = "Initial normal Q–Q", ylab = "Standardized residual")
+qqline(z, col = "steelblue4")
+```
+
+## 3. Transformations and construction of M0
+
+The centring and candidate forms below follow the [Steps 4–7 archive](https://github.com/SKEla4ever/STA302_Airbnb_Project/tree/1b84118cc1087c3ee50c60cf7a00219d55831e77/project_part2).
+
+```{r predictor-forms}
+# The rating centres 9 and 93 come from Step 5. Bedrooms above two form one group.
+decile <- function(x) cut(x, unique(quantile(x, 0:10/10)), include.lowest = TRUE)
+m_ratings <- update(m_initial, . ~ . + I((cleanliness_rating - 9)^2) +
+                      I((guest_satisfaction_overall - 93)^2))
+m_grouped <- update(m_ratings, . ~ . - bedrooms + bedroom_group)
+raw_candidates <- list(Initial = m_initial,
+  `Log metro` = update(m_initial, . ~ . - metro_dist + log(metro_dist)),
+  `Rating quadratics` = m_ratings,
+  `Ratings + bedroom quadratic` = update(m_ratings, . ~ . + I((bedrooms - 1)^2)),
+  `Ratings + bedroom groups` = m_grouped)
+raw_stats <- t(vapply(raw_candidates, function(m) {
+  c(Adjusted_R2 = summary(m)$adj.r.squared, Negative_fits = sum(fitted(m) < 0),
+    Bin_mean_RMS_EUR = sqrt(mean(tapply(resid(m), decile(fitted(m)), mean)^2)),
+    Max_leverage = max(hatvalues(m)))
+}, numeric(4)))
+knitr::kable(raw_stats, digits = 4)
+rm(raw_candidates, m_ratings)
+```
+
+```{r box-cox-profile}
+# Profile the original power grid with the Box–Cox Jacobian, then refine each maximum.
+raw_designs <- list(`Part 1` = m_initial, `Step 5` = m_grouped)
+log_price <- log(d$realSum)
+power_grid <- seq(-1.2, 1.2, by = .02)
+preferred_power <- vapply(raw_designs, function(m) {
+  profile_ll <- function(lambda) {
+    y <- if (lambda == 0) log_price else expm1(lambda * log_price)/lambda
+    e <- qr.resid(m$qr, y)
+    -length(e)/2 * log(mean(e^2)) + (lambda - 1) * sum(log_price)
+  }
+  peak <- which.max(vapply(power_grid, profile_ll, numeric(1)))
+  optimize(profile_ll, power_grid[c(peak - 1, peak + 1)], maximum = TRUE)$maximum
+}, numeric(1))
+knitr::kable(data.frame(Predictors = names(preferred_power), Preferred_power = preferred_power),
+             digits = 3, row.names = FALSE)
+```
+
+```{r response-forms}
+# Compare dimensionless residual diagnostics across response scales.
+responses <- list(`Raw EUR` = quote(realSum), `Square root` = quote(sqrt(realSum)),
+                  Log = quote(log(realSum)), `Negative reciprocal fourth root` = quote(-1/realSum^0.25))
+m_log <- update(m_grouped, log(realSum) ~ .)
+room_day <- interaction(d$room_type, d$day_type, drop = TRUE)
+response_stats <- lapply(names(raw_designs), function(design) {
+  do.call(rbind, lapply(names(responses), function(scale) {
+    m <- raw_designs[[design]]
+    if (scale != "Raw EUR") {
+      f <- formula(m)
+      f[[2]] <- responses[[scale]]
+      m <- if (design == "Step 5" && scale == "Log") m_log else lm(f, d)
+    }
+    data.frame(Predictors = design, Response = scale,
+      Fitted_SD_ratio = sd_ratio(resid(m), decile(fitted(m))),
+      Day_room_SD_ratio = sd_ratio(resid(m), room_day),
+      Standardized_residual_p999 = unname(quantile(rstandard(m), .999)))
+  }))
+})
+knitr::kable(do.call(rbind, response_stats), digits = 3, row.names = FALSE)
+# Log price gives more even spread and preserves the geometric-mean price ratio interpretation.
+```
+
+```{r attraction-forms}
+# Step 7 compared three attraction forms using the same deciles and the archived centre of 13.
+m0 <- update(m_log, . ~ . + I((attr_index_norm - 13)^2))
+attraction_forms <- list(Linear = m_log,
+  Log = update(m_log, . ~ . - attr_index_norm + log(attr_index_norm)), Quadratic_M0 = m0)
+attraction_bins <- decile(d$attr_index_norm)
+attraction_stats <- t(vapply(attraction_forms, function(m) {
+  c(k = m$rank, Attraction_bin_RMS = sqrt(mean(tapply(rstandard(m), attraction_bins, mean)^2)),
+    Fitted_bin_RMS = sqrt(mean(tapply(rstandard(m), decile(fitted(m)), mean)^2)),
+    Fitted_SD_ratio = sd_ratio(resid(m), decile(fitted(m))), Adjusted_R2 = summary(m)$adj.r.squared)
+}, numeric(5)))
+knitr::kable(attraction_stats, digits = 4)
+# The quadratic reduced attraction-bin curvature. The upper residual tail remained heavy.
+```
+
+```{r raw-log-comparison, fig.width=8, fig.height=3.5}
+par(mfrow = c(1, 2), mar = c(4, 4, 2, 1))
+for (response in c("Raw EUR", "Log price")) {
+  fit <- if (response == "Raw EUR") m_grouped else m_log
+  z <- rstandard(fit)
+  qqnorm(z, pch = ".", main = paste("Step 5 predictors /", response), ylab = "Standardized residual")
+  qqline(z, col = "steelblue4")
+}
+rm(raw_designs, attraction_forms, m_initial, m_grouped, m_log, fit)
+```
+
+## 4. Extensions beyond M0
+
+### Manual extension and constrained selection
+
+```{r extension-catalog}
+# Step 7.1 added restaurant accessibility and separate longitude/latitude slopes by city.
+d$lng_c <- d$lng - ave(d$lng, d$city, FUN = mean)
+d$lat_c <- d$lat - ave(d$lat, d$city, FUN = mean)
+m6 <- lm(update(formula(m0), . ~ . + rest_index_norm + city * (lng_c + lat_c)), d)
+
+# Step 7.2 crossed three restaurant forms with a common or room-specific capacity slope.
+restaurant_forms <- list(R1 = formula(m6),
+  R2 = update(formula(m6), . ~ . + I((rest_index_norm - mean(rest_index_norm))^2)),
+  R3 = update(formula(m6), . ~ . - rest_index_norm + log(rest_index_norm)))
+by_room <- lapply(restaurant_forms, update, . ~ . + room_type:person_capacity)
+catalog <- c(restaurant_forms, setNames(by_room, paste0(names(by_room), "-I")))
+scores <- list()
+for (id in names(catalog)) {
+  fit <- if (id == "R1") m6 else lm(catalog[[id]], d)
+  scores[[id]] <- data.frame(Model = id, k = fit$rank, AIC = AIC(fit), BIC = BIC(fit))
+  if (id == "R3-I") m_r3i <- fit
+}
+ranking <- do.call(rbind, scores)
+ranking <- ranking[order(ranking$AIC), ]
+knitr::kable(ranking, row.names = FALSE, digits = 2,
+  caption = "Six prespecified raw-metro fits ranked by AIC, with BIC as a sensitivity check.")
+```
+
+```{r shortlist-metro}
+# With agreement, retain M6, the winner and the next restaurant form at the same capacity setting.
+winner <- ranking$Model[1]
+bic_winner <- ranking$Model[which.min(ranking$BIC)]
+shortlist <- unique(c("R1", winner, bic_winner))
+if (winner == bic_winner) {
+  alternate <- with(ranking, Model[Model != winner & endsWith(Model, "-I") == endsWith(winner, "-I")])
+  shortlist <- unique(c(shortlist, alternate[1]))
+}
+metro_check <- do.call(rbind, lapply(shortlist, function(id) {
+  m <- lm(update(catalog[[id]], . ~ . - metro_dist + log(metro_dist)), d)
+  raw <- ranking[ranking$Model == id, ]
+  data.frame(Model = id, AIC_change = AIC(m) - raw$AIC, BIC_change = BIC(m) - raw$BIC,
+             Focal_pct_log_metro = unname(focal_result(m)[1]))
+}))
+knitr::kable(metro_check, digits = 3, caption = "Shortlist sensitivity. Changes are log-metro minus raw-metro.")
+```
+
+### Flexible location and city-specific contrasts
+
+```{r extension-fits}
+# M130 omits metro, lets capacity vary categorically by room, and adds local accessibility and surface terms.
+d$u <- 111.32 * cos(ave(d$lat, d$city, FUN = mean) * pi / 180) * d$lng_c
+d$v <- 111.32 * d$lat_c
+f130 <- update(formula(m_r3i), . ~ . - metro_dist - person_capacity - room_type:person_capacity +
+  room_type * factor(person_capacity, levels = 2:6) +
+  city:(dist + attr_index_norm + log(rest_index_norm)) + city:(I(u^2) + I(u*v) + I(v^2)))
+m130 <- lm(f130, d)
+m139 <- lm(update(f130, . ~ . + city:day_type:room_type), d)
+
+```
+
+```{r m139-contrasts}
+# Form (weekend - weekday) for entire homes minus private rooms, once per city.
+city_levels <- levels(d$city)
+cells <- expand.grid(day_type = levels(d$day_type), room_type = levels(d$room_type),
+                     city = city_levels, stringsAsFactors = FALSE)
+profiles <- d[rep(1L, nrow(cells)), , drop = FALSE]
+for (nm in names(cells)) profiles[[nm]] <- factor(cells[[nm]], levels = levels(d[[nm]]))
+X <- model.matrix(delete.response(terms(m139)), profiles, contrasts.arg = m139$contrasts,
+                  xlev = m139$xlevels)
+L <- t(vapply(city_levels, function(city) {
+  x <- X[cells$city == city, , drop = FALSE]
+  drop(crossprod(c(1, -1, -1, 1), x))
+}, numeric(ncol(X))))
+weights <- as.numeric(prop.table(table(d$city))[city_levels])
+L <- rbind(L, Offer_weighted = drop(weights %*% L))
+b <- drop(L %*% coef(m139))
+half <- qt(.975, df.residual(m139)) * sqrt(rowSums((L %*% vcov(m139)) * L))
+knitr::kable(100 * expm1(cbind(Estimate = b, Lower = b - half, Upper = b + half)), digits = 2,
+  caption = "M139 city contrasts (%) with ordinary pointwise 95% intervals. The last row weights log contrasts by city offer counts.")
+```
+
+### Joint Box–Cox sensitivity
+
+The original M130 experiment searched powers in $[-2,2]$, minimizing $\tfrac12\log(\mathrm{RSS}/n)-(\lambda_Y-1)\,\overline{\log(P/200)}$ after refitting OLS at each trial. We refit its four archived specifications at their selected powers. Both rating powers reached the upper bound in the joint fit.
+
+```{r joint-box-cox}
+bc_powers <- rbind(
+  Reference        = c(0, 1, 1, 0, 1, 1),
+  `Response only`  = c(-0.312142702, 1, 1, 0, 1, 1),
+  `Predictors only`= c(0, 0.494449125, 0.694161382, -0.026863905, 2, 2),
+  Joint            = c(-0.312356989, 0.535027110, 0.633376306, -0.033324468, 2, 2)
+)
+fields <- c("realSum", "dist", "attr_index_norm", "rest_index_norm",
+            "cleanliness_rating", "guest_satisfaction_overall")
+colnames(bc_powers) <- c("Price", "Distance", "Attraction", "Restaurant", "Cleanliness", "Satisfaction")
+knitr::kable(bc_powers, digits = 4, caption = "Powers used in each full-sample refit")
+
+# Pair the same geographic and capacity adjustments with the transformed predictors.
+bc_formula <- price_bc ~ city * day_type + city * room_type + day_type * room_type +
+  room_type * factor(person_capacity, levels = 2:6) + bedroom_group +
+  host_is_superhost + host_portfolio + city * (lng_c + lat_c) +
+  city:(I(u^2) + I(u*v) + I(v^2)) + city * (centre_bc + attraction_bc + restaurant_bc) +
+  I(attraction_bc^2) + clean_bc + I(clean_bc^2) + satisfaction_bc + I(satisfaction_bc^2)
+stopifnot(all(as.matrix(d[fields]) > 0))
+log_inputs <- log(sweep(as.matrix(d[fields]), 2, c(200, 2, 13, 15, 9, 93), "/"))
+bc_names <- c("price_bc", "centre_bc", "attraction_bc", "restaurant_bc", "clean_bc", "satisfaction_bc")
+fixed_deciles <- decile(fitted(m130))
+
+bc_diagnostics <- lapply(seq_len(nrow(bc_powers)), function(i) {
+  fit <- m130
+  if (i > 1L) {
+    dd <- d
+    for (j in seq_along(fields)) {
+      a <- bc_powers[i, j]
+      dd[[bc_names[j]]] <- if (a == 0) log_inputs[, j] else expm1(a * log_inputs[, j]) / a
+    }
+    fit <- lm(bc_formula, data = dd)
+  }
+  stopifnot(fit$rank == m130$rank, nobs(fit) == nrow(d))
+  z <- rstandard(fit)
+  c(quantile(z, c(.001, .999)), `Decile SD ratio` = sd_ratio(z, fixed_deciles),
+    `City SD ratio` = sd_ratio(z, d$city), `Count |z| > 4` = sum(abs(z) > 4))
+})
+bc_diagnostics <- do.call(rbind, bc_diagnostics)
+rownames(bc_diagnostics) <- rownames(bc_powers)
+knitr::kable(bc_diagnostics, digits = 3, caption = "Standardized residuals in fixed M130 fitted-value deciles")
+```
+
+The joint fit shortens the upper tail and widens the differences in residual spread across cities and fitted-value deciles. With a nonzero price power the interaction measures a difference of weekend effects in transformed-price units.
+
+
+WLS, robust regression and GLS were archived as exploratory analyses. [Experimental history](https://github.com/SKEla4ever/STA302_Airbnb_Project/blob/7e37cd93d73141f6db9ac70b8bfa00fce070672c/project-part2-stage-work/STA302_Experimental_log.md)
+
+### Two extensions from M0
+
+```{r return-to-m0}
+# Models A and B restart from M0. The later 91-coefficient fit uses its archived coding.
+mA <- lm(update(formula(m0), . ~ . + city:(dist + metro_dist)), d)
+mB <- lm(update(formula(m0), . ~ . + log(rest_index_norm) + room_type:person_capacity), d)
+d$cap91 <- d$person_capacity - 2
+d$bed91 <- relevel(d$bedroom_group, ref = "1")
+d$dist_c <- d$dist - ave(d$dist, d$city, FUN = mean)
+d$metro_c <- d$metro_dist - ave(d$metro_dist, d$city, FUN = mean)
+f91 <- update(formula(mB), . ~ . - bedroom_group - person_capacity - room_type:person_capacity -
+  dist - metro_dist + room_type * (cap91 + bed91) + day_type:host_portfolio +
+  city * (dist_c + metro_c + lng_c + lat_c))
+m91 <- lm(f91, d)
+
+extensions <- list(M0 = m0, M6 = m6, `R3-I` = m_r3i, M130 = m130, M139 = m139,
+                   A = mA, B = mB, M91 = m91)
+stopifnot(identical(unname(vapply(extensions, function(m) m$rank, integer(1))),
+                    c(46L, 67L, 68L, 130L, 139L, 64L, 48L, 91L)))
+changes <- c("Step 7 transformed baseline", "M0 + restaurant and city coordinate slopes",
+  "M6 with log restaurant and room capacity slopes", "R3-I: omit metro, add city accessibility, quadratic surfaces and room-specific categorical capacity",
+  "M130 + city by day by room", "M0 + city distance and metro slopes",
+  "M0 + log restaurant and room capacity slopes", "B + city location slopes, day by portfolio, room by bedrooms")
+knitr::kable(compare_fits(extensions, changes), digits = 4, row.names = FALSE,
+  caption = "Same offers and log-price response. Common focal estimates and ordinary intervals are percentages.")
+```
+
+```{r extension-tests}
+nested <- list(c("M0","A"), c("M0","B"), c("M130","M139"), c("B","M91"))
+block_tests <- do.call(rbind, lapply(nested, function(ids) {
+  a <- anova(extensions[[ids[1]]], extensions[[ids[2]]])
+  data.frame(Reduced = ids[1], Full = ids[2], df = a$Df[2], F = a$F[2],
+             p = format.pval(a[["Pr(>F)"]][2], digits = 3, eps = 1e-12),
+             Partial_R2_pct = 100 * (1 - a$RSS[2] / a$RSS[1]))
+}))
+knitr::kable(block_tests, digits = 4, row.names = FALSE, caption = "Ordinary nested partial F-tests.")
+```
+
+```{r extension-qq, fig.width=8.8, fig.height=3.1, fig.cap="Normal Q-Q plots on common axes, with the full upper tail."}
+z <- lapply(list(M0 = m0, M130 = m130, M91 = m91), rstandard)
+ylim <- range(unlist(z))
+op <- par(mfrow = c(1,3), mar = c(4,4,2,1))
+for (id in names(z)) {
+  qqnorm(z[[id]], ylim = ylim, main = id, pch = ".", xlab = "Normal quantile", ylab = "Standardized residual")
+  qqline(z[[id]], col = "firebrick")
+}
+par(op)
+validation_formulas <- lapply(extensions[c("M0", "B", "M91")], formula)
+rm(extensions, m6, m_r3i, m130, m139, mA, mB, m91, fit)
+# The extensions improve mean fit. The long upper tail persists and the common focal estimates remain near zero.
+```
+
+## 5. Return to M0 and simplification
+
+The extensions improved fit and exposed differences between cities. For the original pooled room-type question, their common estimates stayed close to M0’s and the upper tail persisted. We returned to M0 to see which adjustments could be removed.
+
+```{r optional-predictors}
+# Keep the research interaction, its main effects and the Part 1 Superhost adjustment.
+m_final <- update(m0, . ~ . - dist)
+reductions <- list("Remove dist" = m_final, "Remove Superhost" = update(m0, . ~ . - host_is_superhost),
+                   "Remove metro" = update(m0, . ~ . - metro_dist))
+optional <- c(list(M0 = m0), reductions)
+comparison <- compare_fits(optional, c("Baseline", "- dist", "- host_is_superhost", "- metro_dist"))
+p <- vapply(optional, function(m) attr(logLik(m), "df"), numeric(1))  # includes residual variance
+comparison$AICc <- comparison$AIC + 2*p*(p + 1)/(comparison$n - p - 1)
+knitr::kable(comparison[, c("model", "n", "k", "adj_R2", "RSE", "AIC", "AICc", "BIC",
+                           "focal_pct", "lower_pct", "upper_pct")], digits = 6, row.names = FALSE)
+removal_tests <- do.call(rbind, lapply(names(reductions), function(id) {
+  a <- anova(reductions[[id]], m0)
+  data.frame(reduction = id, df = a$Df[2], F = a$F[2], p = format.pval(a[["Pr(>F)"]][2], digits = 3, eps = 1e-12),
+             partial_R2_pct = 100 * (a$RSS[1] - a$RSS[2])/a$RSS[1])
+}))
+knitr::kable(removal_tests, digits = 5, row.names = FALSE)
+# Distance makes a small, detectable contribution. BIC favours deletion, while AIC and AICc favour M0.
+```
+
+```{r city-distance, fig.width=10, fig.height=5.5, fig.cap="Mean log-price residual in each within-city distance decile, ordered nearest to farthest. Both fits use the same bins. Positive values indicate underprediction."}
+profiles <- lapply(split(seq_len(nrow(d)), d$city), function(i) {
+  bin <- decile(d$dist[i])
+  cbind(M0 = tapply(resid(m0)[i], bin, mean), Final = tapply(resid(m_final)[i], bin, mean))
+})
+op <- par(mfrow = c(2, 5), mar = c(2.5, 2.8, 1.8, 0.4))
+for (city in names(profiles)) {
+  matplot(profiles[[city]], type = "b", pch = c(1, 4), lty = 1:2, col = c("grey40", "#146C87"),
+          ylim = range(unlist(profiles)), xlab = "", ylab = "", main = tools::toTitleCase(city))
+  abline(h = 0, lty = 3)
+  if (city == "amsterdam") legend("topright", c("M0", "Final"), lty = 1:2,
+    pch = c(1, 4), col = c("grey40", "#146C87"), bty = "n", cex = 0.7)
+}
+par(op)
+# Both models underpredict central Athens. Metro distance remains in the final model.
+```
+
+## 6. Final specification and estimates
+
+```{r final-fit}
+formula(m_final)
+stopifnot(m_final$rank == 45L, nobs(m_final) == 51341L, df.residual(m_final) == 51296L)
+s <- summary(m_final)
+knitr::kable(data.frame(n = nobs(m_final), rank = m_final$rank, residual_df = df.residual(m_final),
+  RSS = deviance(m_final), RSE = s$sigma, R2 = s$r.squared, adjusted_R2 = s$adj.r.squared), digits = 6)
+co <- coef(s)
+ci <- confint(m_final)
+knitr::kable(data.frame(term = rownames(co), estimate = co[, 1], SE = co[, 2], t = co[, 3],
+  p = format.pval(co[, 4], digits = 3, eps = 1e-12), lower = ci[, 1], upper = ci[, 2]),
+  row.names = FALSE, digits = 6, caption = "Treatment-coded coefficients and ordinary 95% CIs on the log-price scale.")
+effect <- focal_result(m_final)
+knitr::kable(data.frame(contrast = "Entire-home weekend ratio relative to private-room weekend ratio (%)",
+  estimate = effect[1], lower = effect[2], upper = effect[3]), digits = 3, row.names = FALSE)
+```
+
+The weekend-to-weekday **geometric mean** price ratio is estimated to be **`r sprintf("%.3f%%", effect[1])`** higher for entire homes after adjustment (ordinary 95% CI `r sprintf("[%+.3f%%, %+.3f%%]", effect[2], effect[3])`). Offers at different city-centre distances can enter this comparison.
+
+## 7. Final diagnostics
+
+```{r final-diagnostic-plots, fig.width=9, fig.height=7, fig.cap="Full-range diagnostics on the log-price scale. The diagonal is the identity line. The red curves summarize the conditional pattern."}
+e <- residuals(m_final)
+yhat <- fitted(m_final)
+infl <- lm.influence(m_final)
+z <- rstandard(m_final, infl = infl)
+panels <- par(mfrow = c(2, 2), mar = c(4, 4, 2, 1))
+plot(yhat, log(d$realSum), pch = ".", xlab = "Fitted log price", ylab = "Observed log price")
+abline(0, 1, col = "steelblue", lwd = 2)
+plot(yhat, e, pch = ".", xlab = "Fitted log price", ylab = "Residual")
+abline(h = 0, lty = 2)
+lines(lowess(yhat, e), col = "firebrick", lwd = 2)
+plot(yhat, sqrt(abs(z)), pch = ".", xlab = "Fitted log price",
+     ylab = "Square root of |standardized residual|")
+lines(lowess(yhat, sqrt(abs(z))), col = "firebrick", lwd = 2)
+qqnorm(z, pch = ".", main = "Normal Q-Q", ylab = "Standardized residual")
+qqline(z, col = "steelblue", lwd = 2)
+par(panels)
+# The upper tail remains heavy. Within-city distance profiles in Section 5 show local mean errors.
+```
+
+```{r spread-and-predictors, fig.width=8, fig.height=7, fig.cap="Underlying numerical predictors. Points and smooths use an evenly spaced display sample of 4,000 offers in original row order."}
+group_sd <- function(group) round(tapply(e, group, sd), 3)
+knitr::kable(data.frame(
+  group = c(levels(d$room_type), levels(d$bedroom_group)),
+  residual_SD = unname(c(group_sd(d$room_type), group_sd(d$bedroom_group)))
+), caption = "Residual spread by room type and bedroom group (log-price units).")
+num_vars <- c("person_capacity", "cleanliness_rating", "guest_satisfaction_overall",
+              "metro_dist", "attr_index_norm")
+display_rows <- round(seq(1, nrow(d), length.out = 4000))
+pairs(d[display_rows, num_vars], labels = c("Capacity", "Cleanliness", "Satisfaction",
+      "Metro (km)", "Attractions"), pch = ".", gap = 0.35, lower.panel = panel.smooth)
+# The two ratings cluster at their upper limits; price spread is larger among larger properties.
+```
+
+```{r capacity-profile, fig.width=6, fig.height=3.4, fig.cap="Mean log-price residual at each capacity, separated by room type."}
+capacity_e <- with(d, tapply(e, list(person_capacity, room_type), mean))
+matplot(as.numeric(rownames(capacity_e)), capacity_e, type = "b", lty = 1:2, pch = 1:2,
+        col = c("steelblue4", "firebrick"), xlab = "Person capacity", ylab = "Mean residual")
+abline(h = 0, lty = 3)
+legend("topleft", colnames(capacity_e), col = c("steelblue4", "firebrick"),
+       lty = 1:2, pch = 1:2, bty = "n", cex = 0.8)
+```
+
+```{r proxy-pairs}
+# Match recorded attributes across day types, keeping only groups with exactly one offer on each day.
+keys <- c("city", "lng", "lat", "room_type", "person_capacity", "bedrooms",
+          "host_is_superhost", "host_portfolio", "cleanliness_rating", "guest_satisfaction_overall")
+one_per_day <- function(day) {
+  rows <- d$day_type == day
+  records <- data.frame(d[rows, keys], residual = e[rows])
+  key <- records[keys]
+  records[!(duplicated(key) | duplicated(key, fromLast = TRUE)), ]
+}
+matched <- merge(one_per_day("weekdays"), one_per_day("weekends"), by = keys,
+                 suffixes = c("_weekday", "_weekend"))
+city_r <- vapply(split(matched, matched$city), function(g)
+  cor(g$residual_weekday, g$residual_weekend), numeric(1))
+knitr::kable(data.frame(pairs = nrow(matched), sample_coverage_pct = 200 * nrow(matched)/nrow(d),
+  paired_residual_r = cor(matched$residual_weekday, matched$residual_weekend),
+  min_city_r = min(city_r), max_city_r = max(city_r)), digits = 3)
+# Similar cross-day residuals suggest dependence. The source supplies no stable listing ID.
+```
+
+```{r final-collinearity}
+# VIF for individual treatment-coded design columns, computed after dropping the intercept.
+X <- model.matrix(m_final)[, -1, drop = FALSE]
+vif <- diag(solve(cor(X)))
+shown <- unique(c(names(which.max(vif)), "day_typeweekends", "room_typeEntire home/apt",
+                  focal, "attr_index_norm", "metro_dist"))
+knitr::kable(data.frame(rank = m_final$rank, columns = ncol(X) + 1L,
+                        VIF_over_5 = sum(vif > 5), VIF_over_10 = sum(vif > 10)))
+knitr::kable(data.frame(column = shown, VIF = unname(vif[shown])), digits = 2)
+# City/day/room indicators also enter interactions; retaining their main effects preserves hierarchy.
+```
+
+```{r final-influence, fig.width=9, fig.height=4, fig.cap="Every offer is included. The dashed lines mark the leverage and standardized-residual cutoffs. The table gives the course cutoffs and row IDs."}
+n_diag <- nobs(m_final)
+k_diag <- m_final$rank
+h <- infl$hat
+cook <- cooks.distance(m_final, infl = infl)
+dfb <- dfbetas(m_final, infl = infl)
+focal_dfb <- abs(dfb[, focal])
+scr <- cbind(leverage = h, abs_std_residual = abs(z), Cook = cook,
+             abs_DFFITS = abs(dffits(m_final, infl = infl)),
+             max_abs_DFBETAS = apply(abs(dfb), 1, max), focal_abs_DFBETAS = focal_dfb)
+cutoff <- c(2*k_diag/n_diag, 4, qf(0.5, k_diag, df.residual(m_final)),
+            2*sqrt(k_diag/n_diag), 2/sqrt(n_diag), 2/sqrt(n_diag))
+peak <- apply(scr, 2, which.max)
+knitr::kable(data.frame(measure = colnames(scr), cutoff = cutoff,
+  flagged = colSums(sweep(scr, 2, cutoff, ">")), maximum = apply(scr, 2, max),
+  analysis_row = d$analysis_row[peak]), digits = 5, row.names = FALSE)
+panels <- par(mfrow = c(1, 2), mar = c(4, 4, 1, 1))
+plot(h, z, pch = ".", xlab = "Leverage", ylab = "Standardized residual")
+abline(v = cutoff[1], h = c(-4, 4), lty = 2, col = "firebrick")
+plot(d$analysis_row, cook, type = "h", xlab = "Analysis row", ylab = "Cook's distance")
+par(panels)
+```
+
+## 8. Sensitivity and retrospective internal validation
+
+```{r final-sensitivity}
+# Refit the selected formula after the archived influence screens. All eligible rows enter the main fit.
+cook_order <- order(cook, decreasing = TRUE)
+dfb_order <- order(focal_dfb, decreasing = TRUE)
+drops <- list("Full data" = integer(), "Omit top Cook" = cook_order[1],
+              "Omit top 10 Cook" = cook_order[1:10], "Omit top 5 focal DFBETAS" = dfb_order[1:5])
+sensitivity <- lapply(drops, function(idx) {
+  fit <- if (length(idx)) lm(formula(m_final), data = d[-idx, , drop = FALSE]) else m_final
+  focal_result(fit)
+})
+knitr::kable(data.frame(refit = names(drops), do.call(rbind, sensitivity), row.names = NULL),
+             digits = 3, caption = "Relative difference between the weekend ratios and ordinary 95% limits (%).")
+```
+
+The archived split sampled 20% of distinct latitude/longitude groups within each city, without replacement (NumPy PCG64, seed 302). The embedded flags reproduce `split.csv` from the Steps 8–10 archive, one training flag per sorted coordinate group.
+
+```{r archived-membership, include=FALSE}
+# Frozen split membership, packed least-significant bit first, then gzip/base64 encoded.
+split_flags <- paste0(
+  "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"
+)
+```
+
+```{r archived-split}
+keys <- c("city", "lat", "lng")
+ord <- order(d$city, d$lat, d$lng, method = "radix")
+first <- !duplicated(d[ord, keys])
+packed <- memDecompress(base64enc::base64decode(split_flags), type = "gzip")
+by_group <- as.logical(rawToBits(packed))[seq_len(sum(first))]
+train <- logical(nrow(d))
+train[ord] <- by_group[cumsum(first)]
+# Check membership for every analysis row and confirm that coordinate groups stay together.
+check <- tempfile()
+writeBin(as.raw(train), check)
+stopifnot(sum(first) == 29926L, sum(train) == 41165L,
+          unname(tools::md5sum(check)) == "1e610d437aba2e4f63bbd1eac7fcc547",
+          !anyDuplicated(unique(data.frame(d[keys], train))[keys]))
+unlink(check)
+```
+
+```{r internal-validation}
+# Use training-city centres for the 91-coefficient specification and for its held-out predictions.
+val <- d
+sources <- c(dist_c = "dist", metro_c = "metro_dist", lng_c = "lng", lat_c = "lat")
+for (v in names(sources)) {
+  x <- d[[sources[[v]]]]
+  centre <- tapply(x[train], d$city[train], mean)
+  val[[v]] <- x - unname(centre[as.character(d$city)])
+}
+validation_formulas$Final <- formula(m_final)
+validation <- do.call(rbind, lapply(names(validation_formulas), function(id) {
+  trained <- lm(validation_formulas[[id]], data = val[train, ])
+  error <- log(val$realSum[!train]) - predict(trained, newdata = val[!train, ])
+  data.frame(model = id, train_n = nobs(trained), held_out_n = length(error),
+             training_MSE = mean(resid(trained)^2), held_out_MSE = mean(error^2),
+             held_out_RMSE = sqrt(mean(error^2)))
+}))
+knitr::kable(validation, digits = 6, row.names = FALSE,
+             caption = "Retrospective internal validation on the same coordinate groups. RMSE uses log-price units.")
+# The full sample informed development. Only training rows estimate the coefficients scored on held-out offers.
+```
+
+Unequal residual spread, a heavy upper tail, local mean errors and possible dependence limit ordinary OLS inference. The ordinary 95% interval allows small differences in either direction. The common contrast summarizes the ten cities under the final specification.
+
+```{r session}
+sessionInfo()
+```
